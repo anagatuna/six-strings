@@ -115,7 +115,8 @@
       if (l && s.i <= fin) return pon(l, s, H.palabra(l.x, (s.i - l.s) / (fin - l.s) * l.x.length));
       const u = extra[extra.length - 1]; if (u && u.k === k && u.ac.length < 6) u.ac.push({ n: s.n, p: 0, s: s.i }); else extra.push({ k, s: s.i, x: '', ac: [{ n: s.n, p: 0, s: s.i }] });
     });
-    o.forEach(l => { const v = {}; l.ac.forEach(a => v[a.p] = a); l.ac = Object.values(v).sort((a, b) => a.s - b.s); });
+    /* Dos acordes no caben sobre la misma palabra: el de después pasa a la siguiente, y si ya no hay, a un renglón propio. */
+    o.forEach((l, k) => { let min = -1; const van = []; l.ac.sort((a, b) => a.s - b.s).forEach(a => { let p = a.p; if (p <= min) { const m = /\s\S/.exec(l.x.slice(min + 1)); p = m ? min + 2 + m.index : -1; } if (p < 0) { const u = extra.find(e => e.de === k); u ? u.ac.push({ n: a.n, p: 0, s: a.s }) : extra.push({ k, de: k, s: a.s, x: '', ac: [{ n: a.n, p: 0, s: a.s }] }); } else { min = p; van.push({ ...a, p }); } }); l.ac = van; });
     return [...o, ...extra.map(({ s, x, ac }) => ({ s, x, ac }))].sort((a, b) => a.s - b.s);
   };
 
