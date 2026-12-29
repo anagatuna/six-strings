@@ -13,14 +13,27 @@
     if (ctx.state !== 'running') ctx.resume().catch(() => { }); // en iPhone también puede estar 'interrupted'
     return ctx;
   };
+  /* En iPhone el sonido de una web calla con el interruptor de silencio, salvo que se declare como reproducción. Eso para la música de otras apps,
+     así que se declara solo al tocar un acorde y se suelta al terminar. Llamar desde un toque de la persona. */
+  let descanso = 0; const sesion = t => { try { if (navigator.audioSession) navigator.audioSession.type = t; } catch (e) { } };
+  S.abrir = function () {
+    if (S.soloUno() && !Mic.activo) {
+      if (ctx && ctx.state === 'interrupted') { ctx.close().catch(() => { }); ctx = null; } // tras una interrupción no siempre vuelve
+      sesion('playback'); reposa(0);
+    }
+    return S.ctx();
+  };
+  S.soltar = function () { clearTimeout(descanso); if (!S.soloUno() || Mic.activo) return; if (ctx && ctx.state === 'running') ctx.suspend().catch(() => { }); sesion('auto'); };
+  S.grabar = function () { clearTimeout(descanso); if (S.soloUno()) sesion('auto'); }; // con «playback» el micrófono no entra
+  function reposa(t) { if (!S.soloUno() || Mic.activo || !navigator.audioSession || navigator.audioSession.type !== 'playback') return; clearTimeout(descanso); descanso = setTimeout(S.soltar, 3500 + Math.max(0, t && ctx ? t - ctx.currentTime : 0) * 1000); }
   S.nota = function (midi, cuando, vol) {
-    const c = S.ctx();
+    const c = cuando ? S.ctx() : S.abrir(); reposa(cuando);
     if (!cache[midi]) { const y = M.cuerda(midi, c.sampleRate, 2.6); const b = c.createBuffer(1, y.length, c.sampleRate); b.copyToChannel(y, 0); cache[midi] = b; }
     const s = c.createBufferSource(), g = c.createGain(); s.buffer = cache[midi]; g.gain.value = vol || 0.5; s.connect(g); g.connect(salida); s.start(cuando || 0); return s;
   };
   let sonando = [];
   S.rasguear = function (acorde, cuando, arriba, tono) {
-    const c = S.ctx(), t = cuando || c.currentTime + 0.01;
+    const c = cuando ? S.ctx() : S.abrir(), t = cuando || c.currentTime + 0.01;
     sonando.forEach(s => { try { s.stop(t + 0.03); } catch (e) { } }); sonando = [];
     let m = D.midis(acorde).map((v, i) => [v, i]).filter(q => q[0] != null);
     if (arriba) m = m.reverse().slice(0, 4);
@@ -34,7 +47,7 @@
   };
   /* Pulso con anticipación: prog(paso, tiempoAudio) programa sonido; ver(paso) actualiza la pantalla. */
   S.pulso = function (bpm, div, prog, ver) {
-    const c = S.ctx(); let n = 0, t = c.currentTime + 0.15, vivo = true; const o = { bpm };
+    const c = S.abrir(); let n = 0, t = c.currentTime + 0.15, vivo = true; const o = { bpm };
     const id = setInterval(() => {
       while (vivo && t < c.currentTime + 0.12) {
         const k = n++, tt = t; prog(k, tt); setTimeout(() => vivo && ver(k, tt), Math.max(0, (tt - c.currentTime) * 1000));
@@ -50,7 +63,7 @@
   const Mic = window.Mic = { activo: false }; let an, flujo, marco, tiempo, corto; const subs = new Set();
   let base = 0, ultimo = 0;
   Mic.encender = async function () {
-    if (Mic.activo) return true;
+    if (Mic.activo) return true; S.grabar();
     try {
       flujo = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false, voiceIsolation: false } });
     } catch (e) {

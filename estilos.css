@@ -188,3 +188,8 @@ body:has(.hoja) .pestanas { display: none; }
 .sig-ac { display: flex; align-items: center; gap: 8px; } .sig-ac > div:last-child { flex: 1; min-width: 0; } .dg2:empty { display: none; } .dg2 .diagrama { width: 60px; display: block; } .sig-ac b { font-size: 26px; display: block; } .sig-ac .luego { white-space: pre-wrap; margin-top: 4px; line-height: 1.2; }
 @media (max-width: 380px) { .ya-ac { min-width: 70px; padding: 6px; } .ya-ac .diagrama { width: 56px; } .dg2 .diagrama { width: 46px; } .sig-ac b, .ya-ac b { font-size: 22px; } }
 .acc { position: relative; }
+
+/* Abajo, mientras suena: el ritmo a la vista y los acordes que se tocan para oírlos */
+.golpes-b { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; } .golpes-b .golpe8 { flex: 1; margin: 0; } .golpes-b .golpe8 > div { padding: 3px 0; border-radius: 8px; font-size: 12px; line-height: 1.1; } .golpes-b .golpe8 svg { width: 18px; height: 18px; margin-bottom: 1px; } .golpes-b .redondo { width: 44px; height: 44px; } .sin + .atril .golpes-b, .edita:not([hidden]) + .golpes-b { display: none; }
+.ya-ac, .sig-ac { cursor: pointer; -webkit-tap-highlight-color: transparent; touch-action: manipulation; } .ya-ac:active, .sig-ac:active { opacity: .6; }
+.hoja { padding-bottom: 230px; }

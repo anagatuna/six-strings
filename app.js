@@ -128,7 +128,7 @@
       const ver = () => { const n = uni[i]; $('.objetivo', o).textContent = n.t; $('[data-d]', o).textContent = `String ${6 - n.c}, ${n.f ? 'fret ' + n.f : 'open'}. Note ${i + 1} of ${uni.length}.`; Mastil.poner({ notas: ns.map(x => ({ ...x, t: x === n ? '●' : x.t })) }); };
       const sig = () => { veces = 0; if (++i >= uni.length) { i = 0; if (!listo) { listo = true; fin && fin(); } $('.oido', o).className = 'oido si'; $('.oido', o).textContent = 'Scale complete.'; } ver(); }; ver();
       let mudo = 0; $('[data-sig]', o).onclick = sig;
-      $('[data-oir]', o).onclick = () => { const t = S.ctx().currentTime + 0.05; prueba.forEach(clearTimeout); prueba = uni.map((n, k) => { S.nota(n.m, t + k * 0.32, 0.45); return setTimeout(() => Mastil.vibrar(n.c), k * 320); }); mudo = performance.now() + uni.length * 320 + 1500; };
+      $('[data-oir]', o).onclick = () => { const t = S.abrir().currentTime + 0.05; prueba.forEach(clearTimeout); prueba = uni.map((n, k) => { S.nota(n.m, t + k * 0.32, 0.45); return setTimeout(() => Mastil.vibrar(n.c), k * 320); }); mudo = performance.now() + uni.length * 320 + 1500; };
       const off = Mic.escuchar(q => { if (q.ahora < mudo || q.nivel < 0.005) return; const h = Mic.altura(); if (h && h.midi === uni[i].m) { if (++veces > 3) { $('.oido', o).className = 'oido si'; $('.oido', o).textContent = 'Good'; sig(); } } else veces = 0; });
       return () => { off(); prueba.forEach(clearTimeout); };
     },
