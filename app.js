@@ -95,7 +95,7 @@
       $('[data-bpm]', o).oninput = e => { bpm = +e.target.value; $('output', o).textContent = bpm; if (pulso) pulso.bpm = bpm; };
       $('[data-p]', o).onchange = e => { parar(); p = D.PATRONES.find(x => x.id === e.target.value); pinta(); };
       $('[data-ac]', o).onchange = e => { ac = e.target.value; Mastil.poner({ acorde: ac }); };
-      $('[data-son]', o).onchange = e => son = e.target.checked;
+      $('[data-son]', o).onchange = e => { son = e.target.checked; if (pulso) pulso.rehacer(); };
       const off = Mic.escuchar(e => { if (pulso && e.golpe) golpes.push(e.ahora); });
       return () => { parar(); off(); };
     },
@@ -128,7 +128,7 @@
       const ver = () => { const n = uni[i]; $('.objetivo', o).textContent = n.t; $('[data-d]', o).textContent = `String ${6 - n.c}, ${n.f ? 'fret ' + n.f : 'open'}. Note ${i + 1} of ${uni.length}.`; Mastil.poner({ notas: ns.map(x => ({ ...x, t: x === n ? '●' : x.t })) }); };
       const sig = () => { veces = 0; if (++i >= uni.length) { i = 0; if (!listo) { listo = true; fin && fin(); } $('.oido', o).className = 'oido si'; $('.oido', o).textContent = 'Scale complete.'; } ver(); }; ver();
       let mudo = 0; $('[data-sig]', o).onclick = sig;
-      $('[data-oir]', o).onclick = () => { const t = S.abrir().currentTime + 0.05; prueba.forEach(clearTimeout); prueba = uni.map((n, k) => { S.nota(n.m, t + k * 0.32, 0.45); return setTimeout(() => Mastil.vibrar(n.c), k * 320); }); mudo = performance.now() + uni.length * 320 + 1500; };
+      $('[data-oir]', o).onclick = () => { prueba.forEach(clearTimeout); S.serie(t => uni.forEach((n, k) => S.nota(n.m, t + k * 0.32, 0.45)), uni.length * 0.32); prueba = uni.map((n, k) => setTimeout(() => Mastil.vibrar(n.c), k * 320)); mudo = performance.now() + uni.length * 320 + 1500; };
       const off = Mic.escuchar(q => { if (q.ahora < mudo || q.nivel < 0.005) return; const h = Mic.altura(); if (h && h.midi === uni[i].m) { if (++veces > 3) { $('.oido', o).className = 'oido si'; $('.oido', o).textContent = 'Good'; sig(); } } else veces = 0; });
       return () => { off(); prueba.forEach(clearTimeout); };
     },
@@ -224,7 +224,7 @@
   P.afinador = function () { vista.innerHTML = '<h1>Tuner</h1><div class="z tarjeta afina"></div>'; activo = true; return Ej.afinar($('.z')); };
   P.ajustes = function () {
     Mastil.poner({ acorde: 'C' });
-    vista.innerHTML = `<h1>Settings</h1><h2>Playing</h2><ul class="lista"><li><label class="sw"><span>Name chords Do, Re, Mi</span><input type="checkbox" role="switch" data-k="latino" ${datos.latino ? 'checked' : ''}></label></li><li><label class="sw"><span>Left-handed neck and diagrams</span><input type="checkbox" role="switch" data-k="zurdo" ${datos.zurdo ? 'checked' : ''}></label></li><li><label class="sw"><span>Daily goal</span><select data-meta>${opciones([5, 10, 15, 20, 30, 45], datos.meta, m => m + ' min')}</select></label></li></ul><h2>Your data</h2><ul class="lista"><li><button class="renglon azul" data-ex>Save backup</button></li><li><button class="renglon azul" data-im>Restore backup</button></li></ul><p class="pienota">Your progress and songs live only on this device. If you clear the browser’s data, they’re gone. A backup includes progress, chords and lyrics, but not audio files.</p><input type="file" accept=".json" hidden>`;
+    vista.innerHTML = `<h1>Settings</h1><h2>Playing</h2><ul class="lista"><li><label class="sw"><span>Name chords Do, Re, Mi</span><input type="checkbox" role="switch" data-k="latino" ${datos.latino ? 'checked' : ''}></label></li><li><label class="sw"><span>Left-handed neck and diagrams</span><input type="checkbox" role="switch" data-k="zurdo" ${datos.zurdo ? 'checked' : ''}></label></li><li><label class="sw"><span>Daily goal</span><select data-meta>${opciones([5, 10, 15, 20, 30, 45], datos.meta, m => m + ' min')}</select></label></li></ul><h2>Your data</h2><ul class="lista"><li><button class="renglon azul" data-ex>Save backup</button></li><li><button class="renglon azul" data-im>Restore backup</button></li></ul><p class="pienota">Your progress and songs live only on this device. If you clear the browser’s data, they’re gone. A backup includes progress, chords and lyrics, but not audio files.</p><h2>Sound</h2><ul class="lista"><li><button class="renglon azul" data-prueba>Test the sound</button></li></ul><p class="pienota">You should hear a G chord. Version 7.</p><input type="file" accept=".json" hidden>`; $('[data-prueba]').onclick = () => S.rasguear('G');
     $('[data-meta]').onchange = e => { datos.meta = +e.target.value; guardar(); };
     $$('[data-k]').forEach(c => c.onchange = () => { datos[c.dataset.k] = c.checked; guardar(); Mastil.dibujar(); });
     $('[data-ex]').onclick = async () => { const cs = (await Biblio.todas()).map(c => ({ ...c, audio: undefined })); const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify({ datos, canciones: cs })], { type: 'application/json' })); a.download = 'six-strings-backup.json'; a.click(); };
@@ -343,7 +343,7 @@
       const linea = []; for (let i = act; i < ac.length; i++) for (let b = 0; b < tk[ac[i]].k; b++) linea.push([i, b]);
       pulso = S.pulso(bpm, 1, (k, t) => { const q = linea[k - c.c]; S.clic(t, q ? q[1] === 0 : k === 0); if (q) S.rasguear(f(tk[ac[q[0]]].n), t, false); }, k => { const q = linea[k - c.c]; if (q && q[0] !== act) { act = q[0]; ver(); } if (k >= linea.length + c.c) { parar(); act = 0; ver(); } });
     };
-    $('[data-bpm]', o).oninput = e => { bpm = +e.target.value; $('output', o).textContent = bpm; if (pulso) pulso.bpm = bpm; }; $('select', o).onchange = e => { tono = +e.target.value; pinta(); };
+    $('[data-bpm]', o).oninput = e => { bpm = +e.target.value; $('output', o).textContent = bpm; if (pulso) pulso.bpm = bpm; }; $('select', o).onchange = e => { tono = +e.target.value; pinta(); if (pulso) pulso.rehacer(); };
     $('[data-es]', o).onchange = e => { espera = e.target.checked; if (espera) { parar(); if (!Mic.activo) Mic.encender(); } };
     off = Mic.escuchar(e => { if (e.golpe) nuevo = Math.min(nuevo, e.ahora); if (!espera || pulso || e.ahora < nuevo || e.nivel < 0.004 || e.desde < 200) return; const n = f(tk[ac[act]].n), r = M.coincide(Mic.croma(), n), q = $('.oido', o); if (r.ok) { q.className = 'oido si'; q.textContent = 'Good: ' + nom(n); nuevo = Infinity; act++; if (act >= ac.length) { act = 0; q.textContent = 'Song complete.'; } ver(); } else if (r.oido) { q.className = 'oido no'; q.textContent = `I hear ${nom(r.oido)}, go for ${nom(n)}`; } });
     practicando = () => !!pulso || (espera && Mic.activo);
@@ -358,7 +358,8 @@
   /* ---------- Navegación ---------- */
   let limpiar, activo = false, turno = 0;
   async function ir() {
-    const [r, a] = (location.hash.slice(1) || 'hoy').split('/').map(decodeURIComponent), mio = ++turno; limpiar && limpiar(); limpiar = null; cerrarPest && cerrarPest(); activo = false; practicando = () => activo;
+    const [r, a] = (location.hash.slice(1) || 'hoy').split('/').map(decodeURIComponent), mio = ++turno; limpiar && limpiar(); limpiar = null; if (S.soloUno()) { S.soltar(); if (Mic.activo) Mic.apagar(); } // en iPhone, el micrófono encendido cambia cómo suena todo
+    cerrarPest && cerrarPest(); activo = false; practicando = () => activo;
     const sec = { leccion: 'lecciones', cancion: 'canciones', escribir: 'canciones', buscar: 'canciones', pista: 'canciones', practica: 'lecciones' }[r] || r; document.body.dataset.sec = r; document.body.classList.toggle('con-mastil', r === 'acordes' || (r === 'practica' && (a === 'acorde' || a === 'escala')) || (datos.nivel == null && !P[r]) || (r === 'hoy' && datos.nivel == null)); const pa = { cancion: 'canciones', escribir: 'canciones', buscar: 'canciones', leccion: 'lecciones', ajustes: 'hoy', practica: a ? 'practica' : '' }[r], at = document.querySelector('.atras'); at.hidden = !pa; if (pa) { at.href = '#' + pa; at.lastElementChild.textContent = { canciones: 'Songs', lecciones: 'Learn', practica: 'Practice', hoy: 'Home' }[pa]; } document.body.classList.toggle('dentro', !!pa); document.querySelectorAll('nav a').forEach(x => x.getAttribute('href') === '#' + sec ? x.setAttribute('aria-current', 'page') : x.removeAttribute('aria-current'));
     const f = await (P[r] || P.hoy)(a); if (mio !== turno) { typeof f === 'function' && f(); return; } limpiar = f; scrollTo(0, 0);
   }

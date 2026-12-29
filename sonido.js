@@ -13,48 +13,74 @@
     if (ctx.state !== 'running') ctx.resume().catch(() => { }); // en iPhone también puede estar 'interrupted'
     return ctx;
   };
-  /* En iPhone el sonido de una web calla con el interruptor de silencio, salvo que se declare como reproducción. Eso para la música de otras apps,
-     así que se declara solo al tocar un acorde y se suelta al terminar. Llamar desde un toque de la persona. */
-  let descanso = 0; const sesion = t => { try { if (navigator.audioSession) navigator.audioSession.type = t; } catch (e) { } };
-  S.abrir = function () {
-    if (S.soloUno() && !Mic.activo) {
-      if (ctx && ctx.state === 'interrupted') { ctx.close().catch(() => { }); ctx = null; } // tras una interrupción no siempre vuelve
-      sesion('playback'); reposa(0);
-    }
-    return S.ctx();
-  };
-  S.soltar = function () { clearTimeout(descanso); if (!S.soloUno() || Mic.activo) return; if (ctx && ctx.state === 'running') ctx.suspend().catch(() => { }); sesion('auto'); };
-  S.grabar = function () { clearTimeout(descanso); if (S.soloUno()) sesion('auto'); }; // con «playback» el micrófono no entra
-  function reposa(t) { if (!S.soloUno() || Mic.activo || !navigator.audioSession || navigator.audioSession.type !== 'playback') return; clearTimeout(descanso); descanso = setTimeout(S.soltar, 3500 + Math.max(0, t && ctx ? t - ctx.currentTime : 0) * 1000); }
+  /* ---------- iPhone y iPad: los acordes suenan como un audio normal ----------
+     Ahí AudioContext calla con el interruptor de silencio y, al volver de otra app, puede decir «running» con el reloj parado y sin sonido.
+     Por eso cada acorde o patrón se mezcla en un WAV y lo toca un <audio>. */
+  const FR = 32000, ondas = {}; let graba = null, rep = null, dueno = null, turnoNota = 0; const varios = [];
+  const onda = m => ondas[m] = ondas[m] || M.cuerda(m, FR, 2.6);
+  function lote(fn) { graba = []; sonando = []; try { fn(); return graba; } finally { graba = null; sonando = []; } }
+  function mezcla(ev, dur) {
+    const x = new Float32Array(Math.ceil(dur * FR)), cola = 0.012 * FR; let p = 0;
+    for (const e of ev) { const a = Math.round(e.i * FR), n = Math.min(e.y.length, x.length - a, Math.round((e.fin - e.i) * FR)); for (let k = 0; k < n; k++) x[a + k] += e.y[k] * e.v * Math.min(1, (n - k) / cola); }
+    for (const v of x) p = Math.max(p, Math.abs(v)); const g = p ? 0.85 / p : 0;
+    const b = new DataView(new ArrayBuffer(44 + x.length * 2)), t = (o, q) => [...q].forEach((c, k) => b.setUint8(o + k, c.charCodeAt(0)));
+    t(0, 'RIFF'); b.setUint32(4, 36 + x.length * 2, true); t(8, 'WAVEfmt '); b.setUint32(16, 16, true); b.setUint16(20, 1, true); b.setUint16(22, 1, true); b.setUint32(24, FR, true); b.setUint32(28, FR * 2, true); b.setUint16(32, 2, true); b.setUint16(34, 16, true); t(36, 'data'); b.setUint32(40, x.length * 2, true);
+    for (let k = 0; k < x.length; k++) b.setInt16(44 + k * 2, x[k] * g * 32767, true); return new Blob([b.buffer], { type: 'audio/wav' });
+  }
+  function toca(a, blob, callado) {
+    const v = a.dataset.u; a.src = a.dataset.u = URL.createObjectURL(blob); if (v) URL.revokeObjectURL(v);
+    a.play().catch(e => { if (e.name !== 'AbortError' && !callado) window.avisar('The iPhone didn’t play the sound (' + e.name + '). Tap again.'); });
+  }
+  const uno = (ev, dur, de) => { rep = S.el = rep || new Audio(); dueno = de || null; toca(rep, mezcla(ev, dur)); };
+  function pulsoWav(bpm, div, prog, ver) {
+    const INI = 0.06, o = {}; let vivo = true, k0 = 0, N = 0, dt = 1, visto = -1, re;
+    const lanza = k => { k0 = k; visto = k - 1; dt = 60 / bpm / div; N = Math.max(8, Math.ceil(60 / dt / 8) * 8); uno(lote(() => { for (let i = 0; i < N; i++) prog(k + i, INI + i * dt); }), INI + N * dt, o); };
+    lanza(0);
+    const id = setInterval(() => { if (!vivo || dueno !== o) return; const k = rep.ended ? k0 + N - 1 : Math.min(k0 + N - 1, k0 + Math.floor((rep.currentTime - INI) / dt)); while (vivo && visto < k) ver(++visto, 0); if (vivo && rep.ended) lanza(k0 + N); }, 25);
+    o.rehacer = () => { clearTimeout(re); re = setTimeout(() => vivo && dueno === o && lanza(visto + 1), 200); };
+    Object.defineProperty(o, 'bpm', { get: () => bpm, set: v => { bpm = v; o.rehacer(); } });
+    o.parar = () => { vivo = false; clearInterval(id); clearTimeout(re); if (dueno === o) rep.pause(); }; return o;
+  }
+  /* Notas seguidas: fn recibe el instante de la primera. */
+  S.serie = function (fn, dur) { if (S.soloUno()) uno(lote(() => fn(0.05)), dur + 2.6); else fn(S.ctx().currentTime + 0.05); };
+  /* Deja libre el sonido del iPhone para que vuelva a sonar Spotify. */
+  S.soltar = function () { dueno = null; [rep, ...varios].forEach(a => { if (a && a.dataset.u) { a.pause(); a.removeAttribute('src'); a.load(); URL.revokeObjectURL(a.dataset.u); delete a.dataset.u; } }); };
+  /* Antes de escuchar: un motor nuevo, por si el anterior se quedó parado al salir de la app. */
+  S.grabar = function () { if (S.soloUno() && !Mic.activo && ctx) { ctx.close().catch(() => { }); ctx = null; for (const k in cache) delete cache[k]; } };
   S.nota = function (midi, cuando, vol) {
-    const c = cuando ? S.ctx() : S.abrir(); reposa(cuando);
+    if (graba) { const e = { y: onda(midi), i: cuando, v: vol || 0.5, fin: Infinity, stop: t => e.fin = t }; graba.push(e); return e; }
+    if (S.soloUno()) { const a = varios[turnoNota % 6] = varios[turnoNota % 6] || new Audio(); turnoNota++; toca(a, mezcla(lote(() => S.nota(midi, 0.005, vol)), 2.6), true); return a; }
+    const c = S.ctx();
     if (!cache[midi]) { const y = M.cuerda(midi, c.sampleRate, 2.6); const b = c.createBuffer(1, y.length, c.sampleRate); b.copyToChannel(y, 0); cache[midi] = b; }
     const s = c.createBufferSource(), g = c.createGain(); s.buffer = cache[midi]; g.gain.value = vol || 0.5; s.connect(g); g.connect(salida); s.start(cuando || 0); return s;
   };
   let sonando = [];
   S.rasguear = function (acorde, cuando, arriba, tono) {
-    const c = cuando ? S.ctx() : S.abrir(), t = cuando || c.currentTime + 0.01;
+    if (!graba && S.soloUno()) { uno(lote(() => S.rasguear(acorde, 0.01, arriba, tono)), 2.7); D.midis(acorde).forEach((v, i) => v != null && setTimeout(() => Mastil.vibrar(i), i * 14)); return; }
+    const c = graba ? null : S.ctx(), t = cuando || c.currentTime + 0.01;
     sonando.forEach(s => { try { s.stop(t + 0.03); } catch (e) { } }); sonando = [];
     let m = D.midis(acorde).map((v, i) => [v, i]).filter(q => q[0] != null);
     if (arriba) m = m.reverse().slice(0, 4);
     m.forEach(([v], i) => sonando.push(S.nota(v + (tono || 0), t + i * 0.014, arriba ? 0.26 : 0.36)));
-    setTimeout(() => m.forEach(([, i], k) => setTimeout(() => Mastil.vibrar(i), k * 14)), Math.max(0, (t - c.currentTime) * 1000));
+    if (!graba) setTimeout(() => m.forEach(([, i], k) => setTimeout(() => Mastil.vibrar(i), k * 14)), Math.max(0, (t - c.currentTime) * 1000));
   };
   S.clic = function (cuando, fuerte) {
+    if (graba) { const n = Math.round(FR * 0.045), f = fuerte ? 1900 : 1300, y = new Float32Array(n); for (let k = 0; k < n; k++) y[k] = Math.sin(2 * Math.PI * f * k / FR) * Math.exp(-k / FR * 140); graba.push({ y, i: cuando, v: fuerte ? 0.5 : 0.3, fin: Infinity }); return; }
     const c = S.ctx(), o = c.createOscillator(), g = c.createGain(); o.frequency.value = fuerte ? 1900 : 1300;
     g.gain.setValueAtTime(fuerte ? 0.35 : 0.2, cuando); g.gain.exponentialRampToValueAtTime(0.001, cuando + 0.04);
     o.connect(g); g.connect(c.destination); o.start(cuando); o.stop(cuando + 0.05);
   };
   /* Pulso con anticipación: prog(paso, tiempoAudio) programa sonido; ver(paso) actualiza la pantalla. */
   S.pulso = function (bpm, div, prog, ver) {
-    const c = S.abrir(); let n = 0, t = c.currentTime + 0.15, vivo = true; const o = { bpm };
+    if (S.soloUno()) return pulsoWav(bpm, div, prog, ver);
+    const c = S.ctx(); let n = 0, t = c.currentTime + 0.15, vivo = true; const o = { bpm };
     const id = setInterval(() => {
       while (vivo && t < c.currentTime + 0.12) {
         const k = n++, tt = t; prog(k, tt); setTimeout(() => vivo && ver(k, tt), Math.max(0, (tt - c.currentTime) * 1000));
         t += 60 / o.bpm / div;
       }
     }, 25);
-    o.parar = () => { vivo = false; clearInterval(id); }; return o;
+    o.rehacer = () => { }; o.parar = () => { vivo = false; clearInterval(id); }; return o;
   };
 
   /* ---------- Micrófono ---------- */
@@ -63,7 +89,7 @@
   const Mic = window.Mic = { activo: false }; let an, flujo, marco, tiempo, corto; const subs = new Set();
   let base = 0, ultimo = 0;
   Mic.encender = async function () {
-    if (Mic.activo) return true; S.grabar();
+    if (Mic.activo) return true; S.grabar(); S.ctx();
     try {
       flujo = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false, voiceIsolation: false } });
     } catch (e) {
