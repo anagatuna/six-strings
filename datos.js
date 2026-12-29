@@ -84,7 +84,7 @@
   ];
   /* Acordes que lleva cada canción (formas, con su capo). Solo cuáles son: cuándo caen lo oye la app. */
   D.CONOCIDAS = [
-    { t: "Coincidence", a: 'Sabrina Carpenter', ug: 'coincidence-chords-5397933', bpm: 110, capo: 2, x: 'D Em F#m G Am Gm F#7 Bb' },
+    { t: "Coincidence", a: 'Sabrina Carpenter', ug: 'coincidence-chords-5397933', bpm: 158, ritmo: { p: 'AA-AA-AU', nota: 'Two downs, two downs, then down and up. It’s fast: slow it down first, then build up to the song’s speed.' }, capo: 2, x: 'D Em F#m G Am Gm F#7 Bb' },
     { t: "Espresso", a: 'Sabrina Carpenter', bpm: 104, capo: 0, x: 'Dm7 Em7 Am7' },
     { t: "Please Please Please", a: 'Sabrina Carpenter', capo: 2, x: 'G F#m Em C Bm Am D B7 Cm Bb F Eb Gm Dm' },
     { t: "Taste", a: 'Sabrina Carpenter', bpm: 113, capo: 3, x: 'G Am F C Em' },

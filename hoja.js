@@ -133,7 +133,8 @@
     const callaR = () => { if (!pulsoR) return; pulsoR.parar(); pulsoR = null; $$('.golpe8 .ya').forEach(x => x.classList.remove('ya')); botonR(false); };
     const botonR = si => $$('[data-sr]').forEach(b => { b.innerHTML = ICO[+si]; b.setAttribute('aria-label', si ? 'Stop the strumming' : 'Hear the strumming'); });
     const flechas = p => `<div class="golpe8">${[...p.p].map((q, i) => `<div class="${q === '-' ? 'no' : ''}" aria-label="${q === 'A' ? 'down' : q === 'U' ? 'up' : 'don’t play'}"><svg viewBox="0 0 24 24">${q === '-' ? '' : `<path d="${q === 'A' ? 'M12 4v16M6 14l6 6 6-6' : 'M12 20V4M6 10l6-6 6 6'}"/>`}</svg><span>${i % 2 ? '&' : i / 2 + 1}</span></div>`).join('')}</div>`;
-    const patron = () => Datos.PATRONES.find(x => x.id === c.patron) || Datos.PATRONES[0];
+    if (sabida.ritmo && !c.ritmoV) { delete c.patron; delete c.bpm; c.ritmoV = 1; } // lo elegido antes de conocer el ritmo de la canción
+    const patrones = [...(sabida.ritmo ? [{ id: 'cancion', n: c.t, ...sabida.ritmo }] : []), ...Datos.PATRONES], patron = () => patrones.find(x => x.id === c.patron) || patrones[0];
     function tocaR() {
       if (pulsoR) return callaR(); if (capta || abriendo) return; if (!au.paused) au.pause(); const p = patron(); botonR(true);
       pulsoR = S.pulso(bpm(), 2, (k, t) => { const i = k % 8, q = p.p[i], n = deAhora ? deAhora.v : formas[0] || 'Em'; if (i % 2 === 0) S.clic(t, i === 0); if (q !== '-') S.rasguear(n, t, q === 'U', capo()); }, k => $$('.golpe8').forEach(g => [...g.children].forEach((d, i) => d.classList.toggle('ya', i === k % 8))));
@@ -142,7 +143,7 @@
     const ICO = ['M7 4l13 8-13 8z', 'M6 6h12v12H6z'].map(d => `<svg viewBox="0 0 24 24"><path d="${d}"/></svg>`);
     function pintaRitmo() {
       callaR(); const p = patron(); pintaGolpes();
-      ritmo.innerHTML = `<div class="cabr"><label><span class="oculto">Pattern</span><select data-pat>${Datos.PATRONES.map((x, i) => `<option value="${x.id}" ${x === p ? 'selected' : ''}>${x.n}${i ? '' : ' (start here)'}</option>`).join('')}</select></label><button class="primario redondo" data-sr aria-label="Play the pattern">${ICO[0]}</button></div>
+      ritmo.innerHTML = `<div class="cabr"><label><span class="oculto">Pattern</span><select data-pat>${patrones.map(x => `<option value="${x.id}" ${x === p ? 'selected' : ''}>${esc(x.n)}${x.id === 'negras' ? ' (start here)' : ''}</option>`).join('')}</select></label><button class="primario redondo" data-sr aria-label="Play the pattern">${ICO[0]}</button></div>
         ${flechas(p)}
         <p class="nota suave">${p.nota} Down arrow: strum toward the floor. Up arrow: strum back.</p><div class="vel"><button data-mb="-5" aria-label="Slower">−</button><output>${bpm()} bpm</output><button data-mb="5" aria-label="Faster">+</button><button data-toca>Tap the beat</button></div>`;
       const pon = v => { c.bpm = Math.max(40, Math.min(200, Math.round(v))); $('output', ritmo).textContent = c.bpm + ' bpm'; if (pulsoR) pulsoR.bpm = c.bpm; salvar(); };
