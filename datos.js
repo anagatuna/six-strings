@@ -84,10 +84,28 @@
   ];
   /* Acordes que lleva cada canción (formas, con su capo). Solo cuáles son: cuándo caen lo oye la app. */
   D.CONOCIDAS = [
-    { t: 'Coincidence', a: 'Sabrina Carpenter', capo: 2, x: 'D Em F#m G Am Gm F#7 Bb' }
+    { t: "Coincidence", a: 'Sabrina Carpenter', capo: 2, x: 'D Em F#m G Am Gm F#7 Bb' },
+    { t: "Espresso", a: 'Sabrina Carpenter', capo: 0, x: 'Dm7 Em7 Am7' },
+    { t: "Please Please Please", a: 'Sabrina Carpenter', capo: 2, x: 'G F#m Em C Bm Am D B7 Cm Bb F Eb Gm Dm' },
+    { t: "Taste", a: 'Sabrina Carpenter', capo: 3, x: 'G Am F C Em' },
+    { t: "Manchild", a: 'Sabrina Carpenter', capo: 0, x: 'G Am7 C' },
+    { t: "Nonsense", a: 'Sabrina Carpenter', capo: 1, x: 'Cmaj7 B7 Em G Dm' },
+    { t: "Feather", a: 'Sabrina Carpenter', capo: 0, x: 'Bm7 Amaj7 F#7' },
+    { t: "Bed Chem", a: 'Sabrina Carpenter', capo: 2, x: 'Am Em F G' },
+    { t: "Good Graces", a: 'Sabrina Carpenter', capo: 3, x: 'G F#m Bm Em A' },
+    { t: "Juno", a: 'Sabrina Carpenter', capo: 3, x: 'D Bm G A F#m C' },
+    { t: "Slim Pickins", a: 'Sabrina Carpenter', capo: 2, x: 'G Em C D Am Bm B7 Cm' },
+    { t: "Sharpest Tool", a: 'Sabrina Carpenter', capo: 2, x: 'G A Em D F#7 Gm' },
+    { t: "Dumb & Poetic", a: 'Sabrina Carpenter', capo: 0, x: 'C F G Am' },
+    { t: "Lie to Girls", a: 'Sabrina Carpenter', capo: 3, x: 'A Em D Dm Bm C#m E F#m' },
+    { t: "Busy Woman", a: 'Sabrina Carpenter', capo: 0, x: 'Em C D G' },
+    { t: "House Tour", a: 'Sabrina Carpenter', capo: 1, x: 'F C Gm7 Bb' },
+    { t: "We Almost Broke Up Again Last Night", a: 'Sabrina Carpenter', capo: 2, x: 'G Em C Cm D D7 B7 Dm A F#m E C#7' },
+    { t: "because i liked a boy", a: 'Sabrina Carpenter', capo: 4, x: 'G F# C D D7 Em F Cm' },
+    { t: "emails i can't send", a: 'Sabrina Carpenter', capo: 2, x: 'G C E7 Am F D7 Fm' }
   ];
-  const llano = s => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/\s*[([].*$|\s+-\s.*$/, '').trim();
-  D.conocida = (t, a) => D.CONOCIDAS.find(c => llano(c.t) === llano(t) && llano(a).includes(llano(c.a)));
+  const llano = s => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/\s*[([].*$|\s+-\s.*$/, '').replace(/&/g, ' and ').replace(/[^a-z0-9 ]/g, '').replace(/\s+/g, ' ').trim();
+  D.conocida = (t, a) => /sped up|slowed/i.test(t) ? undefined : D.CONOCIDAS.find(c => llano(c.t) === llano(t) && llano(a).includes(llano(c.a)));
   G.Datos = D;
   if (typeof module !== 'undefined') module.exports = D;
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -10,7 +10,7 @@
   const caja = q => `<form class="buscador" role="search"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.500" cy="10.500" r="6.500"/><path d="M15.500 15.500L21 21"/></svg><input type="search" name="q" value="${esc(q || '')}" placeholder="Song or artist" aria-label="Search a song" autocomplete="off" enterkeyhint="search"><button class="primario">Search</button></form>`;
   const ponCaja = () => $('.buscador').onsubmit = e => { e.preventDefault(); const q = e.target.q.value.trim(); if (q) location.hash = '#buscar/' + encodeURIComponent(q); };
   let hallados = [];
-  const fila = (r, i) => `<li><button class="pista" data-r="${i}">${r.img ? `<img src="${esc(r.img)}" alt="" width="52" height="52">` : '<span class="sinimg" aria-hidden="true"></span>'}<span><strong>${esc(r.t)}</strong><small>${esc(r.ar)}</small></span><span class="suave">${r.dur ? mmss(r.dur) : ''}</span></button></li>`;
+  const fila = (r, i) => `<li><button class="pista" data-r="${i}">${r.img ? `<img src="${esc(r.img)}" alt="" width="52" height="52">` : '<span class="sinimg" aria-hidden="true"></span>'}<span><strong>${esc(r.t)}</strong><small>${esc(r.ar)}</small></span><span class="suave ${Datos.conocida(r.t, r.ar) ? 'lista-ya' : ''}">${Datos.conocida(r.t, r.ar) ? 'Chords ready' : r.dur ? mmss(r.dur) : ''}</span></button></li>`;
   P.buscar = async function (q) {
     q = q || ''; const h = location.hash; Mastil.poner({}); vista.innerHTML = `<h1>Songs</h1>${caja(q)}<div class="res" aria-live="polite"><p>Searching…</p></div>`; ponCaja(); const o = $('.res');
     try {

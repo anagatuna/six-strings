@@ -168,3 +168,4 @@ body:has(.hoja) .pestanas { display: none; }
   .con-mastil .mastil { max-width: 1024px; margin-inline: auto; height: 210px; } .con-mastil h1:not(.grande) { position: static; width: auto; height: auto; clip-path: none; overflow: visible; margin-bottom: 16px; }
 }
 @media (prefers-reduced-motion: reduce) { * { scroll-behavior: auto !important; animation: none !important; transition: none !important; } }
+.corta li:nth-child(n+6) { display: none; } .lista .lista-ya { color: var(--azul); font-weight: 500; }
