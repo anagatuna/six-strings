@@ -125,6 +125,9 @@
     return [...o, ...nuevos].filter(s => s.f - s.i > 0.2).sort((x, y) => x.i - y.i);
   };
 
+  /* "D  Em, F#m | G capo 2" -> ['D','Em','F#m','G'] */
+  H.lista = function (x) { return [...new Set(String(x || '').replace(/capo\s*:?\s*\d*/gi, ' ').split(/[\s,;|–]+|\s-\s/).map(n => H.normal(n)).filter(n => n && M.parse(n)))]; };
+
   /* Lista plana de acordes con su segundo de entrada. */
   H.tiempos = function (ls, dur) {
     const o = [], tasa = H.tasa(ls);

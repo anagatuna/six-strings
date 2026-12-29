@@ -104,7 +104,9 @@
   const GRADOS = [[0, ''], [2, 'm'], [4, 'm'], [5, ''], [7, ''], [9, 'm']], PRESTADOS = [[4, ''], [2, ''], [10, ''], [5, 'm'], [9, ''], [7, 'm'], [0, 'm']];
   M.AJ = { med: 3, sua: 1, bajo: 0.18, prest: 0.02, fuera: 0.075, cambio: 6, gan: 16, sept: 0.09, pulso: 6, rep: 20, peso: 0.8, ctx: 15, plano: 0.4 };
   const mediana = v => { const a = v.slice().sort((x, y) => x - y); return a[a.length >> 1]; };
-  M.analizar = function (cuadros, energia, salto) {
+  /* solo: acordes que lleva la canción (como suenan). Si se saben, solo se busca cuándo cae cada uno. */
+  M.analizar = function (cuadros, energia, salto, solo) {
+    const sabe = {}; for (const n of solo || []) { const p = M.parse(n); if (p) { const k = NOM[p.r] + (p.t === '7' ? '7' : p.t === 'm' || p.t === 'm7' || p.t === 'dim' ? 'm' : ''); sabe[k] = sabe[k] || n; } } const fijo = Object.keys(sabe).length > 1;
     const J = M.AJ, N = cuadros.length, LO = 38, HI = 88, A = HI - LO + 1; let sx = 0, sy = 0;
     for (const q of cuadros) for (const [m, w] of q) { sx += w * Math.cos(2 * Math.PI * m); sy += w * Math.sin(2 * Math.PI * m); }
     const desv = Math.atan2(sy, sx) / (2 * Math.PI);
@@ -131,12 +133,13 @@
     const idx = (r, t) => VOC.findIndex(q => q.r === (r + 12) % 12 && q.t === t); let tono = 0, mejorT = -1e9; const total = new Float64Array(12); C.forEach((c, i) => { if (!mudo[i]) for (let j = 0; j < 12; j++) total[j] += c[j]; });
     for (let r = 0; r < 12; r++) { const ks = GRADOS.map(([g, t]) => idx(r + g, t)); let s = 0; em.forEach((v, i) => { if (mudo[i]) return; let b = -1; ks.forEach(k => b = Math.max(b, v[k])); s += b; }); if (s > mejorT) { mejorT = s; tono = r; } }
     const pena = VOC.map(q => { const g = (q.r - tono + 12) % 12, t = q.t === '7' ? '' : q.t; if (GRADOS.some(x => x[0] === g && x[1] === t)) return q.t === '7' && g !== 7 ? 0.02 : 0; return PRESTADOS.some(x => x[0] === g && x[1] === t) ? J.prest : J.fuera; }).concat(0);
+    if (fijo) VOC.forEach((q, k) => pena[k] = sabe[q.n] ? 0 : 1e3);
     // Cambiar cuesta menos donde entran notas nuevas
     const mf = flujo.reduce((a, b) => a + b, 0) / N || 1, coste = Array.from(flujo, (f, i) => J.cambio + J.pulso * (1 - Math.min(2, Math.max(f, flujo[i - 1] || 0, flujo[i + 1] || 0) / mf)));
     const back = []; let prev = new Float64Array(K);
     for (let i = 0; i < N; i++) { let bi = 0; for (let k = 1; k < K; k++) if (prev[k] > prev[bi]) bi = k; const cur = new Float64Array(K), bk = new Int16Array(K), cc = Math.max(1, coste[i]); for (let k = 0; k < K; k++) { const x = i > 0 && prev[bi] - cc > prev[k]; cur[k] = (x ? prev[bi] - cc : prev[k]) + J.gan * salto / 0.093 * (em[i][k] - pena[k]); bk[k] = x ? bi : k; } back.push(bk); prev = cur; }
     let k = 0; for (let j = 1; j < K; j++) if (prev[j] > prev[k]) k = j; const ruta = new Array(N); for (let i = N - 1; i >= 0; i--) { ruta[i] = k; k = back[i][k]; }
-    const segs = []; ruta.forEach((q, i) => { const n = q === K - 1 ? 'N' : VOC[q].n, u = segs[segs.length - 1]; if (u && u.n === n) u.f = (i + 1) * salto; else segs.push({ n, i: i * salto, f: (i + 1) * salto }); });
+    const segs = []; ruta.forEach((q, i) => { const n = q === K - 1 ? 'N' : fijo ? sabe[VOC[q].n] : VOC[q].n, u = segs[segs.length - 1]; if (u && u.n === n) u.f = (i + 1) * salto; else segs.push({ n, i: i * salto, f: (i + 1) * salto }); });
     for (let i = segs.length - 1; i > 0; i--) if (segs[i].f - segs[i].i < 0.45) { segs[i - 1].f = segs[i].f; segs.splice(i, 1); }
     for (let i = segs.length - 1; i > 0; i--) if (segs[i].n === segs[i - 1].n) { segs[i - 1].f = segs[i].f; segs.splice(i, 1); }
     // Mayor o su relativa menor: la que más suena
@@ -167,7 +170,7 @@
     return bl ? Math.round(60 * fps / bl) : null;
   };
   /* x: mono. Procesa por tandas para no bloquear la pantalla. */
-  M.analizarAudio = async function (x, sr, progreso) {
+  M.analizarAudio = async function (x, sr, progreso, solo) {
     const n = 4096, h = 1024, cu = [], en = [];
     for (let i = 0, c = 0; i + n <= x.length; i += h, c++) {
       let e = 0; for (let j = 0; j < n; j++) e += x[i + j] ** 2;
@@ -175,7 +178,7 @@
       if (c % 60 === 59) { progreso && progreso(i / x.length); await new Promise(r => setTimeout(r)); }
     }
     if (!cu.length) throw new Error('corto');
-    const r = M.analizar(cu, en, h / sr), medio = (n - h) / 2 / sr;
+    const r = M.analizar(cu, en, h / sr, solo), medio = (n - h) / 2 / sr;
     r.segs.forEach((s, i) => { if (i) s.i += medio; s.f += medio; });
     r.segs[r.segs.length - 1].f = x.length / sr;
     r.bpm = M.tempo(x, sr);
