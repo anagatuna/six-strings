@@ -45,3 +45,5 @@ body[data-sec=cancion] #aviso { bottom: 200px; }
   .hoja h1 { font-size: 1.75rem; } .texto { font-size: 1.3rem; } .golpeador { padding: 1.2rem; }
 }
 .sacar { margin-top: 2.4rem; } main > section + p { margin-top: 2rem; }
+.escucha { display: flex; gap: 1rem; align-items: center; justify-content: space-between; background: var(--bien); color: #fff; padding: .6rem .6rem .6rem 1rem; border-radius: 4px; margin: 1rem 0; } .escucha[hidden], .acc[hidden] { display: none; } .escucha button { color: #fff; border-color: #fff; flex: none; } .escucha button:hover { background: #0d4a37; }
+.sin .ver, .sin .formas { display: none; } .empieza .o { margin-top: 1.5rem; } .empieza button.primario { font-size: 1.15rem; padding: .85rem 1.3rem; }

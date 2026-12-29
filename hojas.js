@@ -119,6 +119,12 @@
     return [...o, ...extra.map(({ s, x, ac }) => ({ s, x, ac }))].sort((a, b) => a.s - b.s);
   };
 
+  /* Lo recién oído entre a y b sustituye a lo anterior de ese tramo; el resto se conserva. */
+  H.mezclar = function (viejos, nuevos, a, b) {
+    const o = []; (viejos || []).forEach(s => { if (s.i < a) o.push({ ...s, f: Math.min(s.f, a) }); if (s.f > b) o.push({ ...s, i: Math.max(s.i, b) }); });
+    return [...o, ...nuevos].filter(s => s.f - s.i > 0.2).sort((x, y) => x.i - y.i);
+  };
+
   /* Lista plana de acordes con su segundo de entrada. */
   H.tiempos = function (ls, dur) {
     const o = [], tasa = H.tasa(ls);
