@@ -41,16 +41,20 @@
     if (!r.ok) throw new Error('Spotify didn’t respond properly. Try again.');
     if (r.status === 204) return null; const t = await r.text(); try { return JSON.parse(t); } catch (e) { return null; }
   }
-  const pista = t => t && t.type !== 'episode' ? { uri: t.uri, id: t.id, t: t.name, ar: (t.artists || []).map(a => a.name).join(', '), ar1: (t.artists || [{}])[0].name, al: (t.album || {}).name, img: ((t.album || {}).images || []).slice(-2)[0]?.url, dur: t.duration_ms / 1000, web: (t.external_urls || {}).spotify } : null;
+  const pista = t => t && t.type !== 'episode' ? { uri: t.uri, orig: (t.linked_from || {}).uri, id: t.id, t: t.name, ar: (t.artists || []).map(a => a.name).join(', '), ar1: (t.artists || [{}])[0].name, al: (t.album || {}).name, img: ((t.album || {}).images || []).slice(-2)[0]?.url, dur: t.duration_ms / 1000, web: (t.external_urls || {}).spotify } : null;
   Sp.ahora = async () => { const a = performance.now(), j = await api('GET', '/me/player'); if (!j || !j.item) return null; return { pista: pista(j.item), pos: j.progress_ms / 1000, suena: j.is_playing, en: (a + performance.now()) / 2, equipo: j.device && j.device.name, tipo: j.device && j.device.type }; };
   /* Otros aparatos con Spotify abierto donde puede sonar la canción. */
   Sp.equipos = async () => { const j = await api('GET', '/me/player/devices'); return ((j && j.devices) || []).filter(d => d.id && !d.is_restricted && !/smartphone|tablet/i.test(d.type));  };
   Sp.buscar = async q => ((await api('GET', '/search?' + new URLSearchParams({ q, type: 'track', limit: 10 }))).tracks.items || []).map(pista).filter(Boolean);
   /* Reloj con la interfaz de <audio>, movido por lo que suena en Spotify. */
-  Sp.reloj = function (uri, dur, aviso, cambio) {
+  Sp.misma = (p, uri, c) => { // el sencillo y el álbum llevan códigos distintos aunque la grabación sea la misma
+    if (p.uri === uri || p.orig === uri) return true; const l = s => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/\s*[([](feat|ft|with)\b.*$/, '').replace(/[^\p{L}\p{N}]+/gu, ''), a = l((p.ar1 || p.ar || '').split(',')[0]);
+    return !!c && !!l(c.t) && l(p.t) === l(c.t) && !!a && l(c.ar).startsWith(a) && Math.abs(p.dur - c.dur) < 4;
+  };
+  Sp.reloj = function (uri, dur, aviso, cambio, cancion) {
     let e = { pos: 0, en: performance.now(), suena: false, mia: false }, vivo = true, orden = 0;
-    const o = { remoto: true, duration: dur, playbackRate: 1, get paused() { return !e.suena; }, get fuera() { return e.mia && !!e.tipo && !/smartphone|tablet/i.test(e.tipo); }, get currentTime() { return Math.min(dur, e.pos + (e.suena ? (performance.now() - e.en) / 1000 : 0)); }, set currentTime(v) { e.pos = v; e.en = performance.now(); if (e.mia) manda('/me/player/seek?position_ms=' + Math.round(v * 1000)); } };
-    const mirar = async () => { const n = orden; try { const q = await Sp.ahora(); if (!vivo || n !== orden) return; const mia = !!q && q.pista && q.pista.uri === uri; if (mia) e = { ...q, mia }; else { e.mia = false; if (e.suena) { e.pos = o.currentTime; e.suena = false; } if (q && q.pista && q.suena) cambio(q.pista); } } catch (x) { if (vivo && !o.fallo) { o.fallo = 1; aviso(x.message); } } };
+    const o = { remoto: true, duration: dur, playbackRate: 1, get paused() { return !e.suena; }, get fuera() { return !!e.tipo && !/smartphone|tablet/i.test(e.tipo); }, get currentTime() { return Math.min(dur, e.pos + (e.suena ? (performance.now() - e.en) / 1000 : 0)); }, set currentTime(v) { e.pos = v; e.en = performance.now(); if (e.mia) manda('/me/player/seek?position_ms=' + Math.round(v * 1000)); } };
+    const mirar = async () => { const n = orden; try { const q = await Sp.ahora(); if (!vivo || n !== orden) return; const mia = !!q && !!q.pista && Sp.misma(q.pista, uri, cancion); if (mia) { e = { ...q, mia }; cambio(null); } else { e.mia = false; e.tipo = q && q.tipo; if (e.suena) { e.pos = o.currentTime; e.suena = false; } if (q && q.pista && q.suena) cambio(q.pista); } } catch (x) { if (vivo && !o.fallo) { o.fallo = 1; aviso(x.message); } } };
     const manda = async (r, b) => { orden++; try { await api('PUT', r, b); } catch (x) { aviso(x.message); throw x; } finally { orden++; setTimeout(mirar, 700); } };
     o.play = async eq => { const p = eq ? 0 : o.currentTime; if (eq) await manda('/me/player/play?device_id=' + encodeURIComponent(eq.id), { uris: [uri], position_ms: 0 }); else if (e.mia) await manda('/me/player/play'); else await manda('/me/player/play', { uris: [uri], position_ms: Math.round(p * 1000) }); e = { ...e, mia: true, suena: true, pos: p, en: performance.now(), ...(eq ? { tipo: eq.type } : {}) }; };
     o.pause = () => { e.pos = o.currentTime; e.suena = false; if (e.mia) manda('/me/player/pause').catch(() => { }); };

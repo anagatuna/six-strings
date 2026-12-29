@@ -57,9 +57,9 @@
     const salvar = () => Biblio.guardar(c).catch(() => avisar('The change wasn’t saved.'));
     c.fecha = Date.now(); salvar(); c.lineas.forEach(l => l.ac = l.ac || []); c.desfase = c.desfase || 0;
     if (!c.solo) { const s = Datos.conocida(c.t, c.ar); if (s) c.solo = { x: s.x, capo: s.capo }; }
-    let formas = [], pulsoR = null, tramos = []; const suenan = () => c.solo ? H.lista(c.solo.x).map(n => M.transponer(n, c.solo.capo)) : null, marca = () => c.solo ? c.solo.x + '/' + c.solo.capo : '', capoBase = () => c.solo ? c.solo.capo : 0;
+    let sigue = null, formas = [], pulsoR = null, tramos = []; const suenan = () => c.solo ? H.lista(c.solo.x).map(n => M.transponer(n, c.solo.capo)) : null, marca = () => c.solo ? c.solo.x + '/' + c.solo.capo : '', capoBase = () => c.solo ? c.solo.capo : 0;
     if (c.audio) { url = URL.createObjectURL(c.audio); au = new Audio(url); au.preservesPitch = true; }
-    else if (c.uri && Spotify.conectado()) au = Spotify.reloj(c.uri, c.dur, avisar, p => { const o = $('.otra'); if (o && o.dataset.u !== p.uri) { o.dataset.u = p.uri; o.innerHTML = `Spotify is playing ${esc(p.t)}. <button>Open it</button>`; $('button', o).onclick = () => abrirPista(p).catch(x => avisar(x.message)); } });
+    else if (c.uri && Spotify.conectado()) au = Spotify.reloj(c.uri, c.dur, avisar, p => { const o = $('.otra'); if (o && !p) { o.textContent = ''; delete o.dataset.u; } else if (o && o.dataset.u !== p.uri) { o.dataset.u = p.uri; o.innerHTML = `Spotify is playing ${esc(p.t)}. <button>Open it</button>`; $('button', o).onclick = () => abrirPista(p).catch(x => avisar(x.message)); } }, c);
     else au = App.reloj(c.dur);
     const capoRec = () => ts.length ? H.capo(ts, ver) : { capo: 0, formas: [], barras: [] };
     const capo = () => c.capoManual != null ? c.capoManual : !ts.length ? capoBase() : ver === 'original' ? c.capoHoja || 0 : capoRec().capo;
@@ -70,10 +70,20 @@
       <div class="capo"></div><div class="lengs" role="tablist"><button role="tab" data-leng="formas" aria-selected="true">Chords</button><button role="tab" data-leng="ritmo" aria-selected="false">Strumming</button></div><div class="formas" role="tabpanel"></div><div class="ritmo" role="tabpanel" hidden></div><div class="saca"></div>
       <dialog class="panel" aria-label="Add chords"></dialog><div class="texto"></div>
       <details class="tiempo"><summary>Fix the timing</summary><p class="suave">If the words arrive too soon or too late, move them.</p><div class="fila"><button data-df="0.25">Earlier</button><output></output><button data-df="-0.25">Later</button><button data-marcar>Tap each line in time</button></div></details></div>
-      <div class="atril"><div class="edita" hidden></div><div class="dos-ac"><div class="ya-ac"><div class="dg"></div><b></b></div><div class="sig-ac"><small>Next</small><b></b><progress max="1" value="0" aria-hidden="true"></progress></div><button class="primario play" aria-label="Play"></button></div><div class="tl"><span></span><input type="range" min="0" max="${c.dur}" step="0.1" value="0" aria-label="Position"><span>${mmss(c.dur)}</span></div></div>`;
+      <div class="atril"><div class="edita" hidden></div><div class="dos-ac"><div class="estado" aria-live="polite"></div><div class="ya-ac"><div class="dg"></div><b></b></div><div class="sig-ac"><div class="dg2"></div><div><small>Next</small><b></b><progress max="1" value="0" aria-hidden="true"></progress><small class="luego"></small></div></div><button class="primario play" aria-label="Play"></button></div><div class="tl"><span></span><input type="range" min="0" max="${c.dur}" step="0.1" value="0" aria-label="Position"><span>${mmss(c.dur)}</span></div></div>`;
     const atril = $('.atril'), texto = $('.texto');
 
-    const sabida = Datos.conocida(c.t, c.ar) || {}, UG = () => sabida.ug ? 'https://tabs.ultimate-guitar.com/tab/sabrina-carpenter/' + sabida.ug : 'https://www.ultimate-guitar.com/search.php?search_type=title&value=' + encodeURIComponent(`${c.t} ${c.ar || ''}`.trim()); let capta = null;
+    const sabida = Datos.conocida(c.t, c.ar) || {}, UG = () => sabida.ug ? 'https://tabs.ultimate-guitar.com/tab/sabrina-carpenter/' + sabida.ug : 'https://www.ultimate-guitar.com/search.php?search_type=title&value=' + encodeURIComponent(`${c.t} ${c.ar || ''}`.trim()); let capta = null, abriendo = false, dejado = false, nivel = 0, oye = true, puesto = '';
+    /* Abajo siempre se ve si la app está escuchando o qué falta para que lo haga. */
+    function pintaEstado() {
+      const o = $('.estado'), k = ts.length ? '' : capta ? (oye ? 'oye' : 'nada') : abriendo ? 'abre' : ajena() && !au.paused && !au.fuera ? 'aqui' : 'falta'; if (!o) return;
+      if (capta) o.style.setProperty('--n', Math.min(1, Math.sqrt(nivel) * 3).toFixed(2)); if (k === puesto) return; puesto = k;
+      o.innerHTML = { '': '', abre: '<strong>Turning on the microphone…</strong>', oye: '<strong>Listening to the song</strong><small>The first chords take a few seconds</small><i></i>', nada: '<strong>I can’t hear the song</strong><small>Turn it up or move closer</small><i></i>', aqui: '<strong>Playing on this iPhone</strong><button data-saca>Play on another device</button>', falta: '<strong>No chords yet</strong><button data-saca>Get the chords</button>' }[k];
+      const b = $('[data-saca]', o); if (b) b.onclick = () => { dejado = false; c.audio ? leerAudio() : oir(false); };
+    }
+    /* Faltan acordes si no hay ninguno o si solo se oyó una parte. */
+    const faltan = () => !ts.length || (!!c.oidos && !c.tocada && c.oidos.reduce((s, x) => s + x.f - x.i, 0) < c.dur * 0.7);
+    const puede = () => vivo && !capta && !abriendo && !dejado && !c.audio && au.remoto && datos.auto !== false && faltan() && !(ajena() && !au.fuera);
     /* Qué acordes lleva la canción: con eso la app solo tiene que encontrar cuándo cae cada uno. */
     const cuales = () => `<form class="cuales"><label>Chords in this song <input name="x" value="${esc(c.solo ? c.solo.x : '')}" placeholder="D Em G A" autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false"></label><label>Capo <select name="k">${opciones([0, 1, 2, 3, 4, 5, 6, 7, 8, 9], capoBase(), v => v == 0 ? 'none' : 'fret ' + v)}</select></label><button>Use these</button><div class="mini">${c.solo ? H.lista(c.solo.x).map(n => `<span><b>${esc(nom(n))}</b>${diagrama(n, 1)}</span>`).join('') : ''}</div></form>`;
     function ligaCuales() { $$('.cuales').forEach(f => f.onsubmit = e => { e.preventDefault(); const x = H.lista(f.x.value); if (f.x.value.trim() && x.length < 2) return avisar('Write at least two chords, like: D Em G A'); c.solo = x.length ? { x: x.join(' '), capo: +f.k.value } : null; let hecho = false; if (tramos.length) { c.oidos = null; hecho = releer(); } salvar(); panel.hidden = true; pintar(); avisar(hecho ? 'Done. The song now uses only those chords.' : x.length ? 'Saved. Now play the song so the app can place them.' : 'Cleared. The app will work out the chords by itself.'); }); }
@@ -96,21 +106,22 @@
         ws.forEach((w, n) => { const fin = n + 1 < ws.length ? ws[n + 1].index : l.x.length, mios = u.filter(a => { const p = l.ac[a.j].p; return p >= (n ? w.index : -1) && p < fin; }); h += `<span class="pal" ${editar ? `data-p="${w.index}" role="button" tabindex="0"` : ''}>${mios.map(et).join('')}${mios.length ? '' : '<b></b>'}<i>${esc(w[0])}</i></span>`; });
         const cola = u.filter(a => l.ac[a.j].p >= l.x.length); if (cola.length) h += `<span class="pal">${cola.map(et).join('')}<i> </i></span>`; return `<div class="lin" data-l="${i}">${h}</div>`;
       }).join('') || '<p>There are no lyrics for this song.</p>';
-      texto.classList.toggle('editando', editar); $('.hoja').classList.toggle('sin', !ts.length);
+      texto.classList.toggle('editando', editar); $('.hoja').classList.toggle('sin', !ts.length); pintaEstado();
     }
     function marcar() {
       const q = t(); let i = -1; while (i + 1 < vs.length && vs[i + 1].s <= q) i++; let l = -1; while (l + 1 < c.lineas.length && c.lineas[l + 1].s <= q + 0.05) l++;
-      if (i !== act) { act = i; $$('.ya', texto).forEach(b => b.classList.remove('ya')); const b = $(`[data-a="${i}"]`, texto); b && b.classList.add('ya'); const a = vs[i], s = vs[i + 1], m = a || s; $('.ya-ac b').textContent = a ? nom(a.v) : '–'; $('.dg').innerHTML = m ? diagrama(m.v, 1) : ''; $('.ya-ac').classList.toggle('pronto', !a); $('.sig-ac b').textContent = s ? nom(s.v) : '–'; Mastil.poner(m ? { acorde: m.v } : {}); }
-      const a = vs[i], s = vs[i + 1], ini = a ? a.s : 0; $('.sig-ac progress').value = s ? Math.max(0, Math.min(1, (q - ini) / Math.max(0.1, s.s - ini))) : 0;
+      if (i !== act) { act = i; $$('.ya', texto).forEach(b => b.classList.remove('ya')); const b = $(`[data-a="${i}"]`, texto); b && b.classList.add('ya'); const a = vs[i], cola = vs.slice(i + 1).filter((q, n, l) => q.v !== (n ? l[n - 1].v : a && a.v)), s = cola[0], m = a || s; sigue = s; $('.ya-ac b').textContent = a ? nom(a.v) : '–'; $('.dg').innerHTML = m ? diagrama(m.v, 1) : ''; $('.ya-ac').classList.toggle('pronto', !a); $('.sig-ac b').textContent = s ? nom(s.v) : capta ? '…' : '–'; $('.dg2').innerHTML = s ? diagrama(s.v, 1) : ''; const lu = cola.slice(1, 4).map(q => nom(q.v)); $('.luego').textContent = lu.length ? 'then ' + lu.join('  ') : !s && capta ? 'Learning the song. Next time you’ll see what’s coming.' : ''; Mastil.poner(m ? { acorde: m.v } : {}); }
+      const s = sigue; let d = i; while (d > 0 && vs[d - 1].v === vs[i].v) d--; const ini = vs[d] ? vs[d].s : 0; $('.sig-ac progress').value = s ? Math.max(0, Math.min(1, (q - ini) / Math.max(0.1, s.s - ini))) : 0;
+      if (!ts.length) pintaEstado();
       if (l !== linAct) { linAct = l; $$('.lin.va', texto).forEach(x => x.classList.remove('va')); const e = $(`[data-l="${l}"]`, texto); if (e) { e.classList.add('va'); if (!au.paused && !editar) { const r = e.getBoundingClientRect(); scrollBy({ top: r.top - innerHeight * 0.33, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }); } } }
     }
     const barra = $('.tl input'), play = $('.play'); let moviendo = false;
     const tic = () => {
       if (!vivo) return; const q = au.currentTime; if (bucle && !au.paused && (q + c.desfase >= bucle[1] || q + c.desfase < bucle[0] - 2) && !(bucle.salto > performance.now())) { bucle.salto = performance.now() + 1500; ir(bucle[0] - 0.4); }
-      if (!au.remoto && q >= c.dur && !au.paused) au.pause(); marcar(); if (!moviendo) barra.value = q; $('.tl span').textContent = mmss(q); if (play.dataset.p !== String(au.paused)) { play.dataset.p = au.paused; play.setAttribute('aria-label', au.paused ? 'Play' : 'Pause'); play.innerHTML = `<svg viewBox="0 0 24 24"><path d="${au.paused ? 'M7 4l13 8-13 8z' : 'M6 4h4v16H6zM14 4h4v16h-4z'}"/></svg>`; bloquea(!au.paused); $('.hoja').classList.toggle('suena', !au.paused); if (!au.paused) callaR(); } setTimeout(tic, 60);
+      if (!au.remoto && q >= c.dur && !au.paused) au.pause(); marcar(); if (!moviendo) barra.value = q; $('.tl span').textContent = mmss(q); if (play.dataset.p !== String(au.paused)) { play.dataset.p = au.paused; play.setAttribute('aria-label', au.paused ? 'Play' : 'Pause'); play.innerHTML = `<svg viewBox="0 0 24 24"><path d="${au.paused ? 'M7 4l13 8-13 8z' : 'M6 4h4v16H6zM14 4h4v16h-4z'}"/></svg>`; bloquea(!au.paused); $('.hoja').classList.toggle('suena', !au.paused); if (!au.paused) { callaR(); setTimeout(soloEscucha); } } setTimeout(tic, 60);
     };
     const bloquea = async si => { try { if (si && navigator.wakeLock && !pantalla) { pantalla = 1; pantalla = await navigator.wakeLock.request('screen'); pantalla.onrelease = () => pantalla = null; } else if (!si && pantalla && pantalla.release) { pantalla.release(); pantalla = null; } } catch (e) { pantalla = null; } };
-    play.onclick = () => { if (au.paused) { if (au.currentTime >= c.dur - 0.5) au.currentTime = 0; Promise.resolve(au.play()).catch(() => au.remoto || avisar('The browser couldn’t play this audio.')); } else au.pause(); };
+    play.onclick = () => { if (au.paused && puede()) return oir(false).then(() => { if (vivo && !capta && au.paused && !panel.open) au.play().catch(() => { }); }); if (au.paused) { if (au.currentTime >= c.dur - 0.5) au.currentTime = 0; Promise.resolve(au.play()).catch(() => au.remoto || avisar('The browser couldn’t play this audio.')); } else au.pause(); };
     barra.oninput = () => { moviendo = true; if (!au.remoto) au.currentTime = +barra.value; }; barra.onchange = () => { moviendo = false; au.currentTime = +barra.value; };
     $('[data-capo]').onchange = e => { c.capoManual = +e.target.value; salvar(); pintar(); };
     $('[data-ver]').onchange = e => { ver = c.ver = e.target.value; c.verElegida = true; c.capoManual = null; if (editar) alternar(); salvar(); pintar(); };
@@ -141,7 +152,7 @@
     /* Editar: se toca una palabra y se elige el acorde */
     const edita = $('.edita'); function alternar() { editar = !editar; sel = null; edita.hidden = !editar; $('[data-ed]').setAttribute('aria-pressed', editar); if (editar) edita.innerHTML = 'Tap a word to put a chord on it.'; pintar(); }
     $('[data-ed]').onclick = alternar;
-    const elegir = (l, p, j) => { sel = { l, p, j }; const usa = [...new Set(vs.map(a => a.v))].slice(0, 7), x = j != null ? M.transponer(c.lineas[l].ac[j].n, -capo()) : ''; edita.innerHTML = `<div class="fila">${usa.map(n => `<button data-n="${esc(n)}" aria-pressed="${n === x}">${esc(nom(n))}</button>`).join('')}<select aria-label="Other chord"><option value="">Other…</option>${opciones(TODOS, '', nom)}</select>${j != null ? '<button data-q>Remove</button>' : ''}</div>`; const pon = n => { const s = M.transponer(n, capo()), L = c.lineas[l]; if (j != null) L.ac[j].n = s; else { L.ac.push({ n: s, p }); L.ac.sort((a, b) => a.p - b.p); } listo(); }, listo = () => { if (c.capoManual == null) c.capoManual = capo(); salvar(); edita.innerHTML = 'Tap a word to put a chord on it.'; pintar(); };
+    const elegir = (l, p, j) => { sel = { l, p, j }; const usa = [...new Set(vs.map(a => a.v))].slice(0, 7), x = j != null ? M.transponer(c.lineas[l].ac[j].n, -capo()) : ''; edita.innerHTML = `<div class="fila">${usa.map(n => `<button data-n="${esc(n)}" aria-pressed="${n === x}">${esc(nom(n))}</button>`).join('')}<select aria-label="Other chord"><option value="">Other…</option>${opciones(TODOS, '', nom)}</select>${j != null ? '<button data-q>Remove</button>' : ''}</div>`; const pon = n => { const s = M.transponer(n, capo()), L = c.lineas[l]; if (j != null) L.ac[j].n = s; else { L.ac.push({ n: s, p }); L.ac.sort((a, b) => a.p - b.p); } listo(); }, listo = () => { c.tocada = true; if (c.capoManual == null) c.capoManual = capo(); salvar(); edita.innerHTML = 'Tap a word to put a chord on it.'; pintar(); };
       $$('[data-n]', edita).forEach(b => b.onclick = () => pon(b.dataset.n)); $('select', edita).onchange = e => e.target.value && pon(e.target.value); const q = $('[data-q]', edita); if (q) q.onclick = () => { c.lineas[l].ac.splice(j, 1); listo(); }; };
     texto.onclick = e => { const l = e.target.closest('.lin'); if (!l) return; const i = +l.dataset.l, a = e.target.closest('[data-j]'), p = e.target.closest('[data-p]'); if (editar) { const j = a ? +a.dataset.j : p ? c.lineas[i].ac.findIndex(x => x.p === +p.dataset.p) : -1; if (a || p) elegir(i, p ? +p.dataset.p : 0, j >= 0 ? j : null); return; } const b = e.target.closest('[data-a]'); ir((b && b.dataset.a ? vs[+b.dataset.a].s : c.lineas[i].s) - 0.05); };
     texto.onkeydown = e => { if (e.key === 'Enter' && e.target.dataset.p) e.target.click(); };
@@ -170,9 +181,12 @@
       const m = $('[data-mira]', panel); if (m) m.onclick = () => enOtro(); $$('[data-eq]', panel).forEach(b => b.onclick = () => { panel.hidden = true; oir(false, l[+b.dataset.eq]); });
     }
     async function oir(tab, eq) {
-      if (capta) return; if (!tab && !eq && ajena() && !au.fuera) return enOtro(); const est = $('.escucha'); let f, cerrar = () => { }; S.ctx();
+      if (capta || abriendo) return; if (!tab && !eq && ajena() && !au.fuera) return enOtro(); abriendo = true; pintaEstado(); try { await abre(tab, eq); } finally { abriendo = false; if (vivo) pintaEstado(); }
+    }
+    async function abre(tab, eq) {
+      const est = $('.escucha'); let f, cerrar = () => { }; S.ctx();
       if (tab) { try { f = await navigator.mediaDevices.getDisplayMedia({ video: true, audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false } }); } catch (e) { return avisar('No tab was shared.'); } cerrar = () => f.getTracks().forEach(x => x.stop()); if (!f.getAudioTracks().length) { cerrar(); return avisar('The tab was shared without sound. Try again and turn on tab audio sharing.'); } }
-      else { const antes = Mic.activo; if (!await Mic.encender()) return; f = Mic.fuente; if (!antes) cerrar = () => Mic.apagar(); }
+      else { const antes = Mic.activo; if (!await Mic.encender()) { dejado = true; return; } f = Mic.fuente; if (!antes) cerrar = () => Mic.apagar(); }
       if (!vivo) return cerrar();
       const x = S.ctx(), src = x.createMediaStreamSource(f), lp = x.createBiquadFilter(), sp = x.createScriptProcessor(4096, 1, 1), g = x.createGain(); lp.frequency.value = 3500; g.gain.value = 0; src.connect(lp); lp.connect(sp); sp.connect(g); g.connect(x.destination);
       const k = Math.round(x.sampleRate / 11025), sr = x.sampleRate / k, paso = 4096 / k, salto = paso / sr, buf = new Float32Array(4096), letra = c.lineas.filter(l => l.x).map(l => ({ s: l.s, x: l.x })); if (c.det !== 2) { c.oidos = null; c.det = 2; c.capoManual = null; c.capoHoja = capoBase(); } if ((c.oidoCon || '') !== marca()) { c.oidos = null; c.capoManual = null; c.capoHoja = capoBase(); if (c.solo) ver = c.ver = 'original'; } c.oidoCon = marca(); tramos = [];
@@ -188,19 +202,20 @@
         if (au.paused) { if (cu.length && !quieto) quieto = performance.now(); if (quieto && performance.now() - quieto > 4000) setTimeout(() => capta && capta(true)); return; } quieto = 0;
         const ahora = t() - 2048 / sr; if (ini == null) ini = ahora; let n = Math.round((ahora - ini) / salto);
         if (n < cu.length - 12 || n > cu.length + 40) { poner(); if (cu.length >= 30) tramos.push({ cu, en, ini, salto }); cu = []; en = []; ini = ahora; n = 0; } // saltó a otro punto: empieza un tramo nuevo
-        let q = 0; for (const v of buf) q += v * v; q = Math.sqrt(q / 4096); while (cu.length < n - 12) { cu.push([]); en.push(0); } cu.push(M.picos(M.espectro(buf, 0, 4096), sr / 4096)); en.push(q);
-        if (q < 0.0008) { if (++callado === 60) dice('I can’t hear the song. Play it out loud, near this device.'); } else { if (callado >= 60) dice('Listening. The chords appear as the song plays.'); callado = 0; }
+        let q = 0; for (const v of buf) q += v * v; q = Math.sqrt(q / 4096); while (cu.length < n - 12) { cu.push([]); en.push(0); } cu.push(M.picos(M.espectro(buf, 0, 4096), sr / 4096)); en.push(q); nivel = nivel * 0.6 + q * 0.4;
+        if (q < 0.0008) { if (++callado === 60) oye = false, dice('I can’t hear the song. Play it out loud, near this device.'); } else { if (callado >= 60) oye = true, dice('Listening. The chords appear as the song plays.'); callado = 0; }
         if (performance.now() - ult > 5000 && !editar) { ult = performance.now(); setTimeout(() => capta && poner()); }
         if (au.currentTime > c.dur - 0.6) setTimeout(() => capta && capta(true));
       };
       capta = avisa => { clearInterval(vigia); sp.onaudioprocess = null; src.disconnect(); lp.disconnect(); sp.disconnect(); cerrar(); capta = null; est.hidden = true; poner(); if (cu.length >= 30) tramos.push({ cu, en, ini, salto }); if (hay) salvar(); if (!vivo) return; pintar(); if (avisa) avisar(hay ? 'Chords saved. They’re an estimate: tap Edit to fix any.' : 'No clear chords were heard. Turn the volume up and try again.'); };
-      $('[data-fin]').onclick = () => capta && capta(true); panel.hidden = true; pintar(); ult = performance.now(); scrollTo({ top: 0 });
+      oye = true; $('[data-fin]').onclick = () => { dejado = true; capta && capta(true); }; panel.hidden = true; pintar(); ult = performance.now(); scrollTo({ top: 0 });
       if (eq) au.play(eq).catch(() => capta && capta(false)); else if (au.paused && !tab) play.click();
     }
     /* Con el micrófono ya permitido, una canción sin acordes empieza a escucharse sola. */
-    async function soloEscucha() { if (H.tiempos(c.lineas, c.dur).length || c.audio || !au.remoto || datos.auto === false) return; try { const q = await navigator.permissions.query({ name: 'microphone' }); if (q.state !== 'granted') return; } catch (e) { return; } await au.listo; if (vivo && !au.paused && !capta && !(ajena() && !au.fuera)) oir(false); }
+    async function soloEscucha() { if (!puede() || au.paused) return; if (!Mic.activo) { try { const q = await navigator.permissions.query({ name: 'microphone' }); if (q.state !== 'granted') return; } catch (e) { return; } } await au.listo; if (puede() && !au.paused) oir(false); }
+    const alMic = () => Mic.activo && soloEscucha(); document.addEventListener('mic', alMic); let fueraAntes = false; const mira = setInterval(() => { if (au.fuera !== fueraAntes) { fueraAntes = au.fuera; soloEscucha(); } }, 500);
     pintar(); tic(); soloEscucha(); App.tocando(() => !au.paused);
-    return () => { vivo = false; callaR(); capta && capta(false); bloquea(false); if (au.cerrar) au.cerrar(); else au.pause(); url && URL.revokeObjectURL(url); };
+    return () => { vivo = false; document.removeEventListener('mic', alMic); clearInterval(mira); callaR(); capta && capta(false); bloquea(false); if (au.cerrar) au.cerrar(); else au.pause(); url && URL.revokeObjectURL(url); };
   };
 
   /* ---------- Ajustes: Spotify ---------- */
