@@ -1,0 +1,169 @@
+/* Buscador, hoja con letra y acordes sincronizados, versiones, capo y conexión con Spotify. */
+(function () {
+  'use strict';
+  const { P, Biblio, esc, $, $$, diagrama, opciones, guardar, nom, datos, mmss, TODOS } = App, H = Hojas, M = Motor, S = Sonido, vista = document.getElementById('vista');
+  const avisar = window.avisar, VER = { original: 'Original', facil: 'Easy', principiante: 'Beginner' }, POR = { original: 'Every chord as written.', facil: 'Simpler shapes, same changes.', principiante: 'Simpler shapes and fewer changes.' };
+  const errorEn = (o, e) => { console.error(e); o.innerHTML = `<p class="oido no">${esc(e.message || 'Something went wrong. Try again.')}</p>`; };
+  const aqui = h => location.hash === h;
+
+  /* ---------- Buscar ---------- */
+  const caja = q => `<form class="buscador" role="search"><input type="search" name="q" value="${esc(q || '')}" placeholder="Song or artist" aria-label="Search a song" autocomplete="off" enterkeyhint="search"><button class="primario">Search</button></form>`;
+  const ponCaja = () => $('.buscador').onsubmit = e => { e.preventDefault(); const q = e.target.q.value.trim(); if (q) location.hash = '#buscar/' + encodeURIComponent(q); };
+  let hallados = [];
+  const fila = (r, i) => `<li><button class="pista" data-r="${i}">${r.img ? `<img src="${esc(r.img)}" alt="" width="52" height="52">` : '<span class="sinimg" aria-hidden="true"></span>'}<span><strong>${esc(r.t)}</strong><small>${esc(r.ar)}</small></span><span class="suave">${r.dur ? mmss(r.dur) : ''}</span></button></li>`;
+  P.buscar = async function (q) {
+    q = q || ''; const h = location.hash; Mastil.poner({}); vista.innerHTML = `<h1>Songs</h1>${caja(q)}<div class="res" aria-live="polite"><p>Searching…</p></div>`; ponCaja(); const o = $('.res');
+    try {
+      hallados = Spotify.conectado() ? await Spotify.buscar(q).catch(e => { avisar(e.message); return Letras.buscar(q); }) : await Letras.buscar(q); if (!aqui(h)) return;
+      o.innerHTML = hallados.length ? `<ul class="lista">${hallados.map(fila).join('')}</ul>` : '<p>No songs found. Check the spelling, or write the song yourself from Songs.</p>'; engancha(o);
+    } catch (e) { if (aqui(h)) errorEn(o, e); }
+  };
+  const engancha = o => $$('[data-r]', o).forEach(b => b.onclick = () => { b.disabled = true; abrirPista(hallados[+b.dataset.r]).catch(e => { b.disabled = false; avisar(e.message); }); });
+  /* Abre la canción guardada o la crea con su letra. */
+  async function abrirPista(p) {
+    const cl = x => (x || '').toLowerCase().trim(), ya = (await Biblio.todas()).find(c => (p.uri && c.uri === p.uri) || (c.lineas && cl(c.t) === cl(p.t) && cl(c.ar) === cl(p.ar)));
+    if (ya) { if (p.uri && !ya.uri) { Object.assign(ya, { uri: p.uri, web: p.web, img: p.img, dur: p.dur }); await Biblio.guardar(ya); } location.hash = '#cancion/' + ya.id; return; }
+    let l = p.lrc || p.plana ? p : null; if (!l) { avisar('Getting the lyrics…'); l = await Letras.de(p); }
+    const c = { id: 'u' + Date.now(), t: p.t, ar: p.ar, uri: p.uri, web: p.web, img: p.img, dur: p.dur || (l && l.dur) || 200, ver: 'facil', fecha: Date.now() }; ponLetra(c, l);
+    await Biblio.guardar(c); if (!l) avisar('No lyrics found for this song. You can still add chords.'); else avisar(''); location.hash = '#cancion/' + c.id;
+  }
+  function ponLetra(c, l) { c.lineas = []; c.aprox = false; if (!l) return; const s = H.leerLRC(l.lrc); if (s.length) c.lineas = s; else { c.lineas = H.leerPlana(l.plana, c.dur); c.aprox = true; } c.lineas = [...c.lineas]; }
+  App.buscarLetra = async function (c) {
+    const m = /^(.*?)\s+-\s+(.*)$/.exec(c.t); const p = m ? { ar: m[1], t: m[2], dur: c.dur } : { t: c.t, ar: c.ar || '', dur: c.dur };
+    try { const l = await Letras.de(p); if (!l) return avisar('No lyrics found. Rename the song as “Artist - Title” and try again.'); ponLetra(c, l); c.t = l.t; c.ar = l.ar; c.ver = 'facil'; c.lineas = H.colocar(c.segs, c.lineas, c.dur); await Biblio.guardar(c); dispatchEvent(new Event('hashchange')); } catch (e) { avisar(e.message); }
+  };
+
+  /* ---------- Inicio y lista ---------- */
+  const tarjeta = `<div class="sonando" aria-live="polite" hidden></div>`;
+  function vigilar() {
+    const o = $('.sonando'); if (!o || !Spotify.conectado()) return () => { }; let ult = null, vivo = true, id = 0;
+    const v = async () => { if (!o.isConnected) return clearInterval(id); if (document.hidden) return; try { const q = await Spotify.ahora(); if (!vivo || !o.isConnected) return; const p = q && q.pista; if (!p) { o.hidden = true; ult = null; return; } if (ult === p.uri) return; ult = p.uri; o.hidden = false; o.innerHTML = `${p.img ? `<img src="${esc(p.img)}" alt="" width="64" height="64">` : ''}<div><small>Playing on Spotify</small><strong>${esc(p.t)}</strong><small>${esc(p.ar)}</small></div><button class="primario">Play along</button>`; $('button', o).onclick = e => { e.target.disabled = true; abrirPista(p).catch(x => { e.target.disabled = false; avisar(x.message); }); }; } catch (e) { if (vivo && ult !== 'x') { ult = 'x'; o.hidden = false; o.innerHTML = `<div>${esc(e.message)}</div>`; } } };
+    id = setInterval(v, 5000); v(); return () => { vivo = false; clearInterval(id); };
+  }
+  const filaCancion = c => `<li><a href="#cancion/${esc(c.id)}"><span class="tit">${c.img ? `<img src="${esc(c.img)}" alt="" width="46" height="46">` : ''}<span><strong>${esc(c.t)}</strong><small>${esc(c.ar || '')}</small></span></span></a>`;
+  const hoyAntes = P.hoy;
+  P.hoy = function () {
+    hoyAntes(); if (datos.nivel == null) { $$('[data-nivel]').forEach(b => { const f = b.onclick; b.onclick = () => { f(); location.hash = '#hoy'; dispatchEvent(new Event('hashchange')); }; }); return; }
+    const h = location.hash; vista.insertAdjacentHTML('afterbegin', `<section class="portada"><h1>What do you want to play?</h1>${caja()}${tarjeta}${Spotify.conectado() ? '' : '<p><a href="#ajustes">Connect Spotify</a> to follow whatever you’re listening to.</p>'}<div class="recientes"></div></section>`);
+    $('.dos h1').outerHTML = `<h2>Next lesson</h2><h3>${$('.dos h1').innerHTML}</h3>`; ponCaja();
+    Biblio.todas().then(l => { if (!aqui(h) || !$('.recientes')) return; l = l.sort((a, b) => b.fecha - a.fecha).slice(0, 3); if (l.length) $('.recientes').innerHTML = `<h2>Keep playing</h2><ul class="lista">${l.map(c => filaCancion(c) + '</li>').join('')}</ul>`; }).catch(() => { });
+    return vigilar();
+  };
+  const cancionesAntes = P.canciones;
+  P.canciones = async function () {
+    await cancionesAntes(); if (!$('.suelta')) return; $('h1').insertAdjacentHTML('afterend', caja() + tarjeta); ponCaja();
+    $('.dos').classList.add('sacar'); if (!(navigator.mediaDevices && navigator.mediaDevices.getDisplayMedia)) { $('[data-pest]').remove(); $('.dos').lastElementChild.remove(); }
+    const mias = $('[data-bo]') && $('[data-bo]').closest('ul').previousElementSibling; if (mias) { const u = mias.nextElementSibling; $('.dos').before(mias, u); }
+    return vigilar();
+  };
+
+  /* ---------- La hoja ---------- */
+  App.verHoja = function (c) {
+    let au, url, ver = c.ver || 'facil', editar = false, sel = null, act = -1, linAct = -1, bucle = null, vivo = true, ts = [], vs = [], marcando = -1, pantalla = null;
+    const salvar = () => Biblio.guardar(c).catch(() => avisar('The change wasn’t saved.'));
+    c.fecha = Date.now(); salvar(); c.lineas.forEach(l => l.ac = l.ac || []); c.desfase = c.desfase || 0;
+    if (c.audio) { url = URL.createObjectURL(c.audio); au = new Audio(url); au.preservesPitch = true; }
+    else if (c.uri && Spotify.conectado()) au = Spotify.reloj(c.uri, c.dur, avisar, p => { const o = $('.otra'); if (o && o.dataset.u !== p.uri) { o.dataset.u = p.uri; o.innerHTML = `Spotify is playing ${esc(p.t)}. <button>Open it</button>`; $('button', o).onclick = () => abrirPista(p).catch(x => avisar(x.message)); } });
+    else au = App.reloj(c.dur);
+    const capoRec = () => ts.length ? H.capo(ts, ver) : { capo: 0, formas: [], barras: [] };
+    const capo = () => c.capoManual != null ? c.capoManual : ver === 'original' && c.capoHoja ? c.capoHoja : capoRec().capo;
+    const t = () => au.currentTime + c.desfase, ir = s => { au.currentTime = Math.max(0, Math.min(c.dur - 0.1, s - c.desfase)); };
+    vista.innerHTML = `<div class="hoja"><div class="cab">${c.img ? `<img src="${esc(c.img)}" alt="" width="72" height="72">` : ''}<div><p class="mig"><a href="#canciones">Songs</a></p><h1>${esc(c.t)}</h1><p class="suave">${esc(c.ar || '')}${c.web ? ` <a href="${esc(c.web)}" target="_blank" rel="noopener">Open in Spotify</a>` : ''}</p></div></div>
+      <p class="otra"></p><div class="ver" role="group" aria-label="Version">${Object.entries(VER).map(([k, n]) => `<button data-v="${k}">${n}</button>`).join('')}</div>
+      <div class="capo"></div><div class="formas"></div>
+      <div class="fila acc"><button data-mas>Add chords</button><button data-ed aria-pressed="false">Edit</button><button data-bu aria-pressed="false">Loop line</button>${au.remoto ? '' : `<label>Speed <select data-ve>${opciones([0.5, 0.6, 0.7, 0.8, 0.9, 1], 1, v => Math.round(v * 100) + '%')}</select></label>`}</div>
+      <div class="panel" hidden></div><div class="texto"></div>
+      <details class="tiempo"><summary>Fix the timing</summary><p>If the words arrive too soon or too late, move them.</p><div class="fila"><button data-df="0.25">Earlier</button><output></output><button data-df="-0.25">Later</button><button data-marcar>Tap each line in time</button></div></details></div>
+      <div class="atril"><div class="edita" hidden></div><div class="dos-ac"><div class="ya-ac"><div class="dg"></div><b></b></div><div class="sig-ac"><small>Next</small><b></b><progress max="1" value="0" aria-hidden="true"></progress></div><button class="primario play" aria-label="Play"></button></div><div class="tl"><span></span><input type="range" min="0" max="${c.dur}" step="0.1" value="0" aria-label="Position"><span>${mmss(c.dur)}</span></div></div>`;
+    const atril = $('.atril'), texto = $('.texto');
+
+    function calcular() { ts = H.tiempos(c.lineas, c.dur); vs = H.version(ts, editar ? 'original' : ver, capo()); act = linAct = -2; }
+    function pintar() {
+      calcular(); $$('[data-v]').forEach(b => b.setAttribute('aria-pressed', b.dataset.v === ver)); $('.tiempo output').textContent = (c.desfase > 0 ? '+' : '') + c.desfase.toFixed(2) + ' s';
+      const k = capo(), r = capoRec(), usa = [...new Set(vs.map(a => a.v))], bs = usa.filter(H.barra);
+      $('.capo').innerHTML = ts.length ? `<p>${POR[ver]} ${bs.length ? `Barre chords: ${bs.map(nom).map(esc).join(', ')}.` : 'No barre chords.'}</p><div class="fila"><label>Capo <select>${opciones([0, 1, 2, 3, 4, 5, 6, 7, 8, 9], k, v => v == 0 ? 'none' : 'fret ' + v)}</select></label>${r.capo === k ? `<span class="rec">Recommended</span>` : `<button data-rec>Use ${r.capo ? 'capo ' + r.capo : 'no capo'} (recommended)</button>`}</div>` : `<p><strong>This song has no chords yet.</strong> Let the app listen while it plays, or paste a chord sheet.</p>`;
+      const s = $('.capo select'); if (s) s.onchange = () => { c.capoManual = +s.value; salvar(); pintar(); }; const q = $('[data-rec]'); if (q) q.onclick = () => { c.capoManual = r.capo; salvar(); pintar(); };
+      $('.formas').innerHTML = usa.map(n => `<button data-oir="${esc(n)}"><b>${esc(nom(n))}</b>${diagrama(n, 1)}</button>`).join(''); $$('[data-oir]').forEach(b => b.onclick = () => S.rasguear(b.dataset.oir, 0, false, capo()));
+      const por = {}; vs.forEach((a, i) => (por[a.l] = por[a.l] || []).push({ ...a, i }));
+      texto.innerHTML = c.lineas.map((l, i) => {
+        const as = por[i] || [], et = a => `<b data-a="${a.i}" ${editar ? `data-j="${a.j}"` : ''}>${esc(nom(a.v))}</b>`; if (!l.x && !as.length) return '';
+        if (!l.x) return `<div class="lin inst" data-l="${i}">${as.map(a => `<span class="pal">${et(a)}</span>`).join('')}</div>`;
+        const ws = [...l.x.matchAll(/\S+\s*/g)]; let h = '', u = [...as].sort((a, b) => c.lineas[i].ac[a.j].p - c.lineas[i].ac[b.j].p);
+        ws.forEach((w, n) => { const fin = n + 1 < ws.length ? ws[n + 1].index : l.x.length, mios = u.filter(a => { const p = l.ac[a.j].p; return p >= (n ? w.index : -1) && p < fin; }); h += `<span class="pal" ${editar ? `data-p="${w.index}" role="button" tabindex="0"` : ''}>${mios.map(et).join('')}${mios.length ? '' : '<b></b>'}<i>${esc(w[0])}</i></span>`; });
+        const cola = u.filter(a => l.ac[a.j].p >= l.x.length); if (cola.length) h += `<span class="pal">${cola.map(et).join('')}<i> </i></span>`; return `<div class="lin" data-l="${i}">${h}</div>`;
+      }).join('') || '<p>There are no lyrics for this song.</p>';
+      texto.classList.toggle('editando', editar); $('[data-mas]').classList.toggle('primario', !ts.length);
+    }
+    function marcar() {
+      const q = t(); let i = -1; while (i + 1 < vs.length && vs[i + 1].s <= q) i++; let l = -1; while (l + 1 < c.lineas.length && c.lineas[l + 1].s <= q + 0.05) l++;
+      if (i !== act) { act = i; $$('.ya', texto).forEach(b => b.classList.remove('ya')); const b = $(`[data-a="${i}"]`, texto); b && b.classList.add('ya'); const a = vs[i], s = vs[i + 1], m = a || s; $('.ya-ac b').textContent = a ? nom(a.v) : '–'; $('.dg').innerHTML = m ? diagrama(m.v, 1) : ''; $('.ya-ac').classList.toggle('pronto', !a); $('.sig-ac b').textContent = s ? nom(s.v) : '–'; Mastil.poner(m ? { acorde: m.v } : {}); }
+      const a = vs[i], s = vs[i + 1], ini = a ? a.s : 0; $('.sig-ac progress').value = s ? Math.max(0, Math.min(1, (q - ini) / Math.max(0.1, s.s - ini))) : 0;
+      if (l !== linAct) { linAct = l; $$('.lin.va', texto).forEach(x => x.classList.remove('va')); const e = $(`[data-l="${l}"]`, texto); if (e) { e.classList.add('va'); if (!au.paused && !editar) { const r = e.getBoundingClientRect(); scrollBy({ top: r.top - innerHeight * 0.33, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }); } } }
+    }
+    const barra = $('.tl input'), play = $('.play'); let moviendo = false;
+    const tic = () => {
+      if (!vivo) return; const q = au.currentTime; if (bucle && !au.paused && (q + c.desfase >= bucle[1] || q + c.desfase < bucle[0] - 2) && !(bucle.salto > performance.now())) { bucle.salto = performance.now() + 1500; ir(bucle[0] - 0.4); }
+      if (!au.remoto && q >= c.dur && !au.paused) au.pause(); marcar(); if (!moviendo) barra.value = q; $('.tl span').textContent = mmss(q); if (play.dataset.p !== String(au.paused)) { play.dataset.p = au.paused; play.setAttribute('aria-label', au.paused ? 'Play' : 'Pause'); play.innerHTML = `<svg viewBox="0 0 24 24"><path d="${au.paused ? 'M7 4l13 8-13 8z' : 'M6 4h4v16H6zM14 4h4v16h-4z'}"/></svg>`; bloquea(!au.paused); } setTimeout(tic, 60);
+    };
+    const bloquea = async si => { try { if (si && navigator.wakeLock && !pantalla) { pantalla = 1; pantalla = await navigator.wakeLock.request('screen'); pantalla.onrelease = () => pantalla = null; } else if (!si && pantalla && pantalla.release) { pantalla.release(); pantalla = null; } } catch (e) { pantalla = null; } };
+    play.onclick = () => { if (au.paused) { if (au.currentTime >= c.dur - 0.5) au.currentTime = 0; Promise.resolve(au.play()).catch(() => au.remoto || avisar('The browser couldn’t play this audio.')); } else au.pause(); };
+    barra.oninput = () => { moviendo = true; if (!au.remoto) au.currentTime = +barra.value; }; barra.onchange = () => { moviendo = false; au.currentTime = +barra.value; };
+    $$('[data-v]').forEach(b => b.onclick = () => { ver = c.ver = b.dataset.v; c.capoManual = null; if (editar) alternar(); salvar(); pintar(); });
+    const ve = $('[data-ve]'); if (ve) ve.onchange = () => au.playbackRate = +ve.value;
+    $$('[data-df]').forEach(b => b.onclick = () => { c.desfase = Math.round((c.desfase + +b.dataset.df) * 100) / 100; salvar(); pintar(); });
+    $('[data-bu]').onclick = e => { if (bucle) bucle = null; else { marcar(); const l = Math.max(0, linAct); if (!c.lineas[l]) return; bucle = [c.lineas[l].s, c.lineas[l + 1] ? c.lineas[l + 1].s : c.dur]; if (bucle[1] - bucle[0] < 1) bucle[1] = bucle[0] + 1; ir(bucle[0] - 0.4); } e.currentTarget.setAttribute('aria-pressed', !!bucle); e.currentTarget.textContent = bucle ? 'Stop loop' : 'Loop line'; };
+
+    /* Marcar líneas al ritmo de la canción */
+    const bm = $('[data-marcar]'); bm.onclick = () => { if (marcando < 0) { marcando = 0; while (marcando < c.lineas.length && !c.lineas[marcando].x) marcando++; if (au.paused) play.click(); bm.textContent = 'Tap when this line starts: ' + (c.lineas[marcando] || {}).x; bm.className = 'primario'; return; }
+      const l = c.lineas[marcando]; if (l) { l.s = au.currentTime; l.ac.forEach(a => delete a.s); } do marcando++; while (marcando < c.lineas.length && !c.lineas[marcando].x);
+      if (marcando >= c.lineas.length) { marcando = -1; c.desfase = 0; c.aprox = false; for (let i = 1; i < c.lineas.length; i++) if (c.lineas[i].s < c.lineas[i - 1].s) c.lineas[i].s = c.lineas[i - 1].s + 0.1; bm.textContent = 'Tap each line in time'; bm.className = ''; salvar(); pintar(); avisar('Timing saved.'); } else bm.textContent = 'Tap when this line starts: ' + c.lineas[marcando].x; };
+
+    /* Editar: se toca una palabra y se elige el acorde */
+    const edita = $('.edita'); function alternar() { editar = !editar; sel = null; edita.hidden = !editar; $('[data-ed]').setAttribute('aria-pressed', editar); if (editar) edita.innerHTML = 'Tap a word to put a chord on it.'; pintar(); }
+    $('[data-ed]').onclick = alternar;
+    const elegir = (l, p, j) => { sel = { l, p, j }; const usa = [...new Set(vs.map(a => a.v))].slice(0, 7), x = j != null ? M.transponer(c.lineas[l].ac[j].n, -capo()) : ''; edita.innerHTML = `<div class="fila">${usa.map(n => `<button data-n="${esc(n)}" aria-pressed="${n === x}">${esc(nom(n))}</button>`).join('')}<select aria-label="Other chord"><option value="">Other…</option>${opciones(TODOS, '', nom)}</select>${j != null ? '<button data-q>Remove</button>' : ''}</div>`; const pon = n => { const s = M.transponer(n, capo()), L = c.lineas[l]; if (j != null) L.ac[j].n = s; else { L.ac.push({ n: s, p }); L.ac.sort((a, b) => a.p - b.p); } listo(); }, listo = () => { if (c.capoManual == null) c.capoManual = capo(); salvar(); edita.innerHTML = 'Tap a word to put a chord on it.'; pintar(); };
+      $$('[data-n]', edita).forEach(b => b.onclick = () => pon(b.dataset.n)); $('select', edita).onchange = e => e.target.value && pon(e.target.value); const q = $('[data-q]', edita); if (q) q.onclick = () => { c.lineas[l].ac.splice(j, 1); listo(); }; };
+    texto.onclick = e => { const l = e.target.closest('.lin'); if (!l) return; const i = +l.dataset.l, a = e.target.closest('[data-j]'), p = e.target.closest('[data-p]'); if (editar) { const j = a ? +a.dataset.j : p ? c.lineas[i].ac.findIndex(x => x.p === +p.dataset.p) : -1; if (a || p) elegir(i, p ? +p.dataset.p : 0, j >= 0 ? j : null); return; } const b = e.target.closest('[data-a]'); ir((b && b.dataset.a ? vs[+b.dataset.a].s : c.lineas[i].s) - 0.05); };
+    texto.onkeydown = e => { if (e.key === 'Enter' && e.target.dataset.p) e.target.click(); };
+
+    /* Añadir acordes */
+    const panel = $('.panel'); let capta = null;
+    $('[data-mas]').onclick = () => { if (capta) return; panel.hidden = !panel.hidden; if (panel.hidden) return; const q = encodeURIComponent(`${c.t} ${c.ar || ''}`.trim()), tab = !!(navigator.mediaDevices && navigator.mediaDevices.getDisplayMedia) && !au.remoto && !c.audio;
+      panel.innerHTML = `<h2>Listen to the song</h2><p>Play the song out loud from another device, or strum it yourself. The app writes the chords on the lyrics.${c.audio ? ' For this song it can read the saved audio directly.' : ''}</p><div class="fila"><button class="primario" data-oye>${c.audio ? 'Read the audio' : 'Listen with the microphone'}</button>${tab ? '<button data-tab>Listen to a tab</button>' : ''}</div><div data-est aria-live="polite"></div>
+        <h2>Paste a chord sheet</h2><p>Find the song, copy its chords and lyrics, and paste them here. The app lines them up with the music.</p><div class="fila"><a class="boton" target="_blank" rel="noopener" href="https://www.ultimate-guitar.com/search.php?search_type=title&value=${q}">Ultimate Guitar</a><a class="boton" target="_blank" rel="noopener" href="https://www.google.com/search?q=${q}%20guitartuna%20chords">GuitarTuna</a><a class="boton" target="_blank" rel="noopener" href="https://www.google.com/search?q=${q}%20acordes">More sites</a></div><textarea aria-label="Chord sheet" placeholder="G            C&#10;Words of the song"></textarea><button data-pega>Add these chords</button>`;
+      $('[data-pega]').onclick = () => { const h = H.leerHoja($('textarea', panel).value); if (!h.acordes) return avisar('No chords found in that text. Copy the part with the chords above the words.'); const letra = c.lineas.filter(l => l.x).map(l => ({ s: l.s, x: l.x })), r = H.unir(h.lineas, c.aprox ? [] : letra, c.dur); c.aprox = !!r.aprox; c.lineas = [...r]; c.capoHoja = h.capo; c.capoManual = null; salvar(); panel.hidden = true; pintar(); avisar(r.sinCasar ? 'Those words don’t match this song’s lyrics, so the timing is approximate.' : r.aprox ? 'Chords added. The timing is approximate: fix it at the bottom of the page.' : 'Chords added and lined up with the lyrics.'); };
+      $('[data-oye]').onclick = () => (c.audio ? leerAudio() : oir(false)); const bt = $('[data-tab]'); if (bt) bt.onclick = () => oir(true); };
+    const oidos = segs => { if (!segs.some(s => s.n !== 'N')) return avisar('No clear chords were heard. Turn the volume up and try again.'); c.lineas = H.colocar(segs, c.lineas, c.dur); c.capoManual = null; c.capoHoja = 0; salvar(); panel.hidden = true; pintar(); avisar('Chords added. They’re an estimate: tap Edit to fix any.'); };
+    async function leerAudio() { const e = $('[data-est]'); try { let sg = c.segs; if (!sg) { e.textContent = 'Reading the audio…'; const b = await S.ctx().decodeAudioData(await c.audio.arrayBuffer()), oc = new OfflineAudioContext(1, Math.ceil(b.duration * 11025), 11025), s = oc.createBufferSource(); s.buffer = b; s.connect(oc.destination); s.start(); sg = (await M.analizarAudio((await oc.startRendering()).getChannelData(0), 11025)).segs; } oidos(sg); } catch (x) { console.error(x); e.textContent = 'That audio couldn’t be read.'; } }
+    async function oir(tab) {
+      const est = $('[data-est]'); let f, cerrar = () => { }; S.ctx();
+      if (tab) { try { f = await navigator.mediaDevices.getDisplayMedia({ video: true, audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false } }); } catch (e) { return void (est.textContent = 'No tab was shared.'); } cerrar = () => f.getTracks().forEach(x => x.stop()); if (!f.getAudioTracks().length) { cerrar(); return void (est.textContent = 'The tab was shared without sound. Try again and turn on tab audio sharing.'); } }
+      else { const antes = Mic.activo; if (!await Mic.encender()) return; f = Mic.fuente; if (!antes) cerrar = () => Mic.apagar(); }
+      if (!vivo) return cerrar();
+      const x = S.ctx(), src = x.createMediaStreamSource(f), lp = x.createBiquadFilter(), sp = x.createScriptProcessor(4096, 1, 1), g = x.createGain(); lp.frequency.value = 3500; g.gain.value = 0; src.connect(lp); lp.connect(sp); sp.connect(g); g.connect(x.destination);
+      const k = Math.round(x.sampleRate / 11025), sr = x.sampleRate / k, paso = 4096 / k, salto = paso / sr, buf = new Float32Array(4096), cu = [], en = []; let ini = null, cola = null, ult = '';
+      est.innerHTML = `<p>${au.remoto ? 'Listening. Make sure Spotify plays out loud on another device.' : 'Start the song and press Play here at the same moment.'}</p><p class="oyendo">–</p><button class="primario" data-fin>Finish</button>`;
+      sp.onaudioprocess = e => {
+        const d = e.inputBuffer.getChannelData(0); buf.copyWithin(0, paso); for (let i = 0; i < paso; i++) { let s = 0; for (let j = 0; j < k; j++) s += d[i * k + j]; buf[4096 - paso + i] = s / k; }
+        if (au.paused) return; const ahora = t() - 2048 / sr; if (ini == null) ini = ahora; const n = Math.round((ahora - ini) / salto); if (n < cu.length - 12) return; // retrocedió: ya estaba oído
+        let q = 0; for (const v of buf) q += v * v; q = Math.sqrt(q / 4096); const pi = M.picos(M.espectro(buf, 0, 4096), sr / 4096); while (cu.length < n - 12) { cu.push([]); en.push(0); } cu.push(pi); en.push(q);
+        const m = q < 0.0015 ? '–' : M.mejor(M.croma(pi, 0)).n; if (cola && cola.n === m) cola.k++; else cola = { n: m, k: 1 }; if (cola.k === 5 && m !== ult) { ult = m; const o = $('.oyendo'); if (o) o.textContent = m === '–' ? m : nom(m); }
+      };
+      capta = () => { capta = null; sp.onaudioprocess = null; src.disconnect(); lp.disconnect(); sp.disconnect(); cerrar(); };
+      $('[data-fin]').onclick = () => { capta(); if (!au.paused) au.pause(); if (cu.length < 30) return void (est.textContent = 'Too little was heard to find chords.'); const r = M.analizar(cu, en, salto); r.segs.forEach(s => { s.i = Math.max(0, s.i + ini); s.f += ini; }); oidos(r.segs); };
+      if (au.paused && !tab) play.click();
+    }
+    pintar(); tic(); App.tocando(() => !au.paused);
+    return () => { vivo = false; capta && capta(); bloquea(false); if (au.cerrar) au.cerrar(); else au.pause(); url && URL.revokeObjectURL(url); };
+  };
+
+  /* ---------- Ajustes: Spotify ---------- */
+  const ajAntes = P.ajustes;
+  P.ajustes = function () {
+    ajAntes(); const h = document.createElement('section'); $('h1').after(h); const si = Spotify.conectado(), local = location.hostname === 'localhost';
+    h.innerHTML = `<h2>Spotify</h2>` + (si ? `<p>Connected. The app sees what’s playing and can play, pause and seek.</p><button data-sal>Disconnect</button>` : !Spotify.posible() ? `<p>${local ? `Spotify doesn’t accept “localhost”. <a href="${esc(location.href.replace('localhost', '127.0.0.1'))}">Open the app at 127.0.0.1</a>.` : 'Spotify can’t connect to a page opened as a file. On this PC, open “Start on this PC”. On your phone, use the app’s https address.'}</p>` : `<ol><li>Open <a href="https://developer.spotify.com/dashboard" target="_blank" rel="noopener">Spotify’s developer page</a> with your Premium account and create an app. Choose “Web API”.</li><li>As Redirect URI, enter exactly:<br><code>${esc(Spotify.vuelta())}</code> <button data-cop>Copy</button></li><li>Copy the app’s Client ID and paste it here. Never paste the Client Secret; it isn’t needed.</li></ol><form class="fila"><input name="id" value="${esc(Spotify.id())}" placeholder="Client ID" aria-label="Spotify Client ID" autocomplete="off" required pattern="\\s*[0-9a-fA-F]{32}\\s*" title="32 letters and numbers"><button class="primario">Connect Spotify</button></form>`);
+    const s = $('[data-sal]'), cp = $('[data-cop]'), f = $('form', h); if (s) s.onclick = () => { Spotify.salir(); P.ajustes(); }; if (cp) cp.onclick = () => navigator.clipboard.writeText(Spotify.vuelta()).then(() => avisar('Address copied.'), () => avisar('Select the address and copy it by hand.')); if (f) f.onsubmit = e => { e.preventDefault(); Spotify.entrar(f.elements.id.value); };
+  };
+
+  (async () => { const m = await Spotify.recibir(); App.iniciar(); if (m) avisar(m); if ('serviceWorker' in navigator && Spotify.posible()) navigator.serviceWorker.register('sw.js').catch(() => { }); })();
+})();

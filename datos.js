@@ -1,0 +1,87 @@
+/* Contenido: digitaciones, patrones, lecciones y canciones tradicionales. */
+(function (G) {
+  'use strict';
+  const M = G.Motor || require('./motor.js');
+  const D = {};
+  D.CUERDAS = [40, 45, 50, 55, 59, 64]; // de la 6.ª (grave) a la 1.ª (aguda)
+  const ab = (t, d) => ({ t: [...t].map(c => c === 'x' ? -1 : +c), d: [...d].map(Number) });
+  const ABIERTOS = {
+    C: ab('x32010', '032010'), A: ab('x02220', '001230'), G: ab('320003', '210003'), E: ab('022100', '023100'), D: ab('xx0232', '000132'),
+    Am: ab('x02210', '002310'), Em: ab('022000', '023000'), Dm: ab('xx0231', '000231'),
+    E7: ab('020100', '020100'), A7: ab('x02020', '002030'), D7: ab('xx0212', '000213'), G7: ab('320001', '320001'), C7: ab('x32310', '032410'), B7: ab('x21202', '021304'),
+    Am7: ab('x02010', '002010'), Em7: ab('020000', '020000'), Dm7: ab('xx0211', '000211'),
+    Cmaj7: ab('x32000', '032000'), Fmaj7: ab('xx3210', '003210'), Amaj7: ab('x02120', '002130'), Dmaj7: ab('xx0222', '000111'), Gmaj7: ab('320002', '320001'),
+    Dsus4: ab('xx0233', '000134'), Dsus2: ab('xx0230', '000130'), Asus4: ab('x02230', '001240'), Asus2: ab('x02200', '001200'), Esus4: ab('022200', '023400'),
+    Cadd9: ab('x32030', '021030'), Gadd9: ab('320203', '210304')
+  };
+  const FE = { '': ['022100', '134211'], m: ['022000', '134111'], 7: ['020100', '131211'], m7: ['020000', '131111'], maj7: ['021100', '142311'], sus4: ['022200', '123411'] };
+  const FA = { '': ['x02220', '012341'], m: ['x02210', '013421'], 7: ['x02020', '013141'], m7: ['x02010', '013121'], maj7: ['x02120', '013241'], sus2: ['x02200', '013411'], sus4: ['x02230', '012341'] };
+  D.forma = function (n) {
+    const p = M.parse(n); if (!p) return null;
+    const k = M.nombre(p.r, p.t);
+    if (ABIERTOS[k]) return ABIERTOS[k];
+    const t = p.t;
+    if (t === 'add9') { let r = (p.r + 3) % 12; if (r < 3) r += 12; return { t: [-1, r, r - 1, r - 3, r, -1], d: [0, 3, 2, 1, 4, 0] }; }
+    if (t === 'dim') return { t: [-1, p.r === 9 ? 12 : (p.r + 3) % 12, 0, 0, 0, -1].map((v, i, a) => i > 1 && i < 5 ? a[1] + [1, 2, 1][i - 2] : v), d: [0, 1, 2, 4, 3, 0] };
+    const fe = (p.r - 4 + 12) % 12 || 12, fa = (p.r - 9 + 12) % 12 || 12;
+    const usaE = FE[t] && (!FA[t] || fe <= fa), [f, d] = usaE ? FE[t] : FA[t], b = usaE ? fe : fa;
+    return { t: [...f].map(c => c === 'x' ? -1 : +c + b), d: [...d].map(Number), cejilla: b };
+  };
+  D.facil = n => { const p = M.parse(n); return !!p && !!ABIERTOS[M.nombre(p.r, p.t)]; };
+  D.midis = function (n) { const f = D.forma(n); return f ? f.t.map((q, i) => q < 0 ? null : D.CUERDAS[i] + q) : []; };
+
+  /* 8 corcheas. A = abajo, U = arriba, - = pasa sin tocar */
+  D.PATRONES = [
+    { id: 'negras', n: 'Four downs', p: 'A-A-A-A-', nota: 'One per beat. Everything else builds on this.' },
+    { id: 'corcheas', n: 'Down and up', p: 'AUAUAUAU', nota: 'Your hand swings down and up like a pendulum.' },
+    { id: 'popular', n: 'Campfire', p: 'A-AU-UAU', nota: 'Works for hundreds of songs in 4/4.' },
+    { id: 'balada', n: 'Ballad', p: 'A---A-AU', nota: 'Let the first strum ring.' },
+    { id: 'pop', n: 'Light pop', p: 'A-AUA-AU', nota: 'Steady and easy to sing over.' }
+  ];
+  D.PROGRESIONES = [['Em', 'Am'], ['G', 'D', 'Em', 'C'], ['Am', 'Dm', 'E', 'Am'], ['D', 'A', 'G', 'A'], ['C', 'Am', 'F', 'G'], ['E', 'A', 'B7', 'E']];
+  D.ESCALAS = {
+    'Minor pentatonic': [0, 3, 5, 7, 10], 'Major pentatonic': [0, 2, 4, 7, 9], 'Blues': [0, 3, 5, 6, 7, 10], 'Major': [0, 2, 4, 5, 7, 9, 11], 'Natural minor': [0, 2, 3, 5, 7, 8, 10]
+  };
+
+  const leer = (t, x) => ({ k: 'leer', t, x }), ac = a => ({ k: 'acorde', a }), cam = (a, b) => ({ k: 'cambio', a, b }), ras = (p, bpm, a) => ({ k: 'rasgueo', p, bpm, a }), pro = (a, bpm) => ({ k: 'progresion', a, bpm });
+  D.UNIDADES = [
+    { t: 'First sounds', l: [
+      { id: 'postura', t: 'Posture and tuning', p: [
+        leer('Sit comfortably', 'Rest the curve of the guitar on your thigh with the neck tilted slightly up. Keep your shoulders loose. The thumb of your fretting hand sits behind the neck, not over the top.'),
+        leer('The six strings', 'Count them from the thinnest. The 1st is the highest and the 6th is the lowest. From low to high they are {E} {A} {D} {G} {B} {E}. You can play them with the mouse on the neck above.'),
+        { k: 'afinar' }] },
+      { id: 'em', t: 'Your first chord', p: [
+        leer('How to read a chord diagram', 'Vertical lines are strings, with the 6th on the left. Horizontal lines are frets. The number tells you which finger to use: 1 index, 2 middle, 3 ring, 4 little. An empty circle is an open string, and × means don’t play it.'),
+        leer('Make it ring clean', 'Press with your fingertip, just behind the metal fret. If a string buzzes, move closer to the fret before you press harder.'),
+        ac('Em')] },
+      { id: 'am', t: 'Second chord and first change', p: [ac('Am'),
+        leer('Move your fingers together', 'From {Em} to {Am}, fingers 2 and 3 keep the same shape and move over one string. Lift them together and keep them close to the neck.'), cam('Em', 'Am')] },
+      { id: 'pulso', t: 'Keeping time', p: [
+        leer('Tap your foot', 'Tap the beat and count 1, 2, 3, 4 out loud. Slow and steady beats fast and jerky.'), ras('negras', 65, 'Em')] }] },
+    { t: 'Open chords', l: [
+      { id: 'ead', t: 'Three major chords', p: [ac('E'), ac('A'), ac('D'), cam('A', 'D')] },
+      { id: 'gc', t: 'The two you’ll use most', p: [ac('G'), ac('C'), leer('The tricky change', 'From {G} to {C} almost every finger travels. Place your ring finger first, since it reaches furthest, and let the others follow.'), cam('G', 'C')] },
+      { id: 'fogata', t: 'The campfire strum', p: [leer('Your hand never stops', 'Your arm goes down on every beat and up in between, even when it misses the strings. The gaps in the pattern are moves through the air.'), ras('corcheas', 60, 'G'), ras('popular', 65, 'G')] },
+      { id: 'cuatro', t: 'Four chords in a row', p: [cam('G', 'D'), pro(['G', 'D', 'Em', 'C'], 60)] },
+      { id: 'cancion1', t: 'Your first song', p: [leer('Two chords are enough', '“La cucaracha” only uses {G} and {D}. Turn on “Wait for me” and the song moves on when you play the right chord.'), { k: 'cancion', id: 'cucaracha' }] }] },
+    { t: 'More colors', l: [
+      { id: 'menores', t: 'Minor chords', p: [ac('Dm'), pro(['Am', 'Dm', 'E', 'Am'], 60)] },
+      { id: 'septimas', t: 'Seventh chords', p: [leer('Tension that wants to resolve', 'A seventh chord sounds unfinished and pushes toward the next one. Try {E7}, then {A}.'), ac('E7'), ac('A7'), ac('D7'), cam('E7', 'A7')] },
+      { id: 'cejilla', t: 'Getting to barre chords', p: [leer('Start with the small version', '{Fmaj7} is {F} without the barre, and it works in many songs. Once it rings clean, move on to the full shape.'), ac('Fmaj7'), leer('The full barre', 'Roll your index finger onto its side, right up against the fret. The strength comes from your arm pulling back. It normally takes weeks, so practice in short bursts and stop if your wrist hurts.'), ac('F')] }] },
+    { t: 'Playing melodies', l: [
+      { id: 'penta', t: 'The pentatonic scale', p: [leer('Five notes', 'Most rock and blues solos start from this scale. Use one finger per fret: index on 5, ring on 7 and little finger on 8.'), { k: 'escala', r: 9, e: 'Minor pentatonic', a: 5, b: 8 }] },
+      { id: 'capo', t: 'Using a capo', p: [leer('Change the key, keep the shapes', 'A capo raises every string at once. With a capo on fret 2, the {G} shape sounds like {A}.'), leer('When to use it', 'It lets you play songs full of barre chords with open shapes. When you analyze a song, the app suggests the capo position that gives you the most open chords.')] }] }
+  ];
+
+  /* [Acorde] = un compás; [Acorde:n] = n tiempos. Armonías simplificadas. */
+  D.CANCIONES = [
+    { id: 'cucaracha', t: 'La cucaracha', a: 'Traditional', c: 4, bpm: 100, x: 'La cuca[G]racha, la cuca[G]racha,\nya no [G]puede cami[D]nar,\nporque no [D]tiene, porque le [D]faltan\nlas dos pa[D]titas de a[G]trás.' },
+    { id: 'cumple', t: 'Cumpleaños feliz', a: 'Traditional', c: 3, bpm: 90, x: 'Cumple[G]años fe[D]liz,\ncumple[D]años fe[G]liz,\nte de[G]seamos [C]todos\ncumple[G:2]años fe[D:1]\u2011[G]liz.' },
+    { id: 'estrellita', t: 'Estrellita, ¿dónde estás?', a: 'Traditional', c: 4, bpm: 85, x: '[G]Estrellita, [C:2]¿dónde es[G:2]tás?\n[C:2]Me pre[G:2]gunto [D:2]qué se[G:2]rás.\n[G:2]En el [C:2]cielo [G:2]y en el [D:2]mar,\n[G:2]un dia[C:2]mante [G:2]de ver[D:2]dad.\n[G]Estrellita, [C:2]¿dónde es[G:2]tás?\n[C:2]Me pre[G:2]gunto [D:2]qué se[G:2]rás.' },
+    { id: 'noche', t: 'Noche de paz', a: 'F. X. Gruber', c: 3, bpm: 85, x: '[G]Noche de [G]paz, [G]noche de a[G]mor,\n[D]todo [D]duerme en [G]derre[G]dor.\n[C]Entre los [C]astros que es[G]parcen su [G]luz\n[C]bella anun[C]ciando al ni[G]ñito Je[G]sús,\n[D]brilla la es[D]trella de [G]paz, [G]\n[G]brilla la es[D]trella de [G]paz. [G]' },
+    { id: 'grace', t: 'Amazing Grace', a: 'Traditional', c: 3, bpm: 80, x: 'A[G]mazing [G]grace, how [C]sweet the [G]sound\nthat [G]saved a [G]wretch like [D]me. [D]\nI [G]once was [G]lost, but [C]now am [G]found,\nwas [G]blind, but [D]now I [G]see. [G]' },
+    { id: 'rising', t: 'House of the Rising Sun', a: 'Traditional', c: 3, bpm: 110, x: 'There [Am]is a [C]house in [D]New Or[F]leans\nthey [Am]call the [C]Rising [E]Sun, [E]\nand it\u2019s [Am]been the [C]ruin of [D]many a poor [F]boy,\nand [Am]God, I [E]know I\u2019m [Am]one. [E]' }
+  ];
+  G.Datos = D;
+  if (typeof module !== 'undefined') module.exports = D;
+})(typeof window !== 'undefined' ? window : globalThis);

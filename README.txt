@@ -1,0 +1,16 @@
+SIX STRINGS
+
+ON THIS PC
+Double-click "Start on this PC.bat" and keep its window open while you play.
+The app opens at http://127.0.0.1:8765/index.html (Chrome or Edge). Python is required.
+Opening index.html directly also works, but without Spotify.
+
+ON YOUR PHONE
+The files must be on an https web address: phones only allow the microphone and Spotify there.
+iPhone: open that address in Safari, tap Share, then "Add to Home Screen".
+Android: open it in Chrome, open the menu, then "Install app".
+
+SPOTIFY
+Follow the steps in Settings. Each address (PC and phone) must be added as a Redirect URI.
+
+Songs and progress are stored in each browser. Use Settings > Save backup to move them (audio files aren't included).

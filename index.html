@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Six Strings</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%233b211d'/%3E%3Cpath d='M5 0v32M9.4 0v32M13.8 0v32M18.2 0v32M22.6 0v32M27 0v32' stroke='%23d9dfd8' stroke-width='1.4'/%3E%3Ccircle cx='18' cy='16' r='5' fill='%23c8232c'/%3E%3C/svg%3E">
+<meta name="theme-color" content="#b9d8cc">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Six Strings">
+<meta name="referrer" content="no-referrer">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icono-180.png">
+<link rel="stylesheet" href="estilos.css">
+<link rel="stylesheet" href="movil.css">
+</head>
+<body>
+<header class="barra">
+  <a class="marca" href="#hoy">Six Strings</a>
+  <nav id="nav" aria-label="Sections">
+    <a href="#hoy">Today</a><a href="#lecciones">Lessons</a><a href="#canciones">Songs</a><a href="#practica">Practice</a><a href="#acordes">Chords</a><a href="#afinador">Tuner</a><a href="#ajustes">Settings</a>
+  </nav>
+  <a class="rueda" href="#ajustes" aria-label="Settings"><svg viewBox="0 0 24 24"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/></svg></a>
+  <button id="mic" class="mic" data-a="mic" aria-pressed="false">Microphone off</button>
+</header>
+<section class="mastil" aria-label="Interactive fretboard"><svg id="mastil" role="img" aria-label="Guitar neck. Drag across the strings to play."></svg></section>
+<main id="vista" tabindex="-1"></main>
+<nav class="pestanas" aria-label="Main">
+  <a href="#hoy"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11l8-7 8 7v9h-5v-6H9v6H4z"/></svg>Home</a>
+  <a href="#canciones"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18V5l10-2v13M9 18a3 3 0 11-6 0 3 3 0 016 0zM19 16a3 3 0 11-6 0 3 3 0 016 0z"/></svg>Songs</a>
+  <a href="#lecciones"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6l9-3 9 3-9 3zM6 8v6c3 3 9 3 12 0V8"/></svg>Learn</a>
+  <a href="#practica"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 21h8l-2.500-17h-3zM12 15l5-8"/></svg>Practice</a>
+  <a href="#acordes"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4h14M5 4v16M9.700 4v16M14.300 4v16M19 4v16M5 10h14M5 16h14"/></svg>Chords</a>
+  <a href="#afinador"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 17a8 8 0 0116 0M12 17l3-7"/></svg>Tuner</a>
+</nav>
+<div id="aviso" role="status" aria-live="polite"></div>
+<script src="motor.js"></script>
+<script src="datos.js"></script>
+<script src="sonido.js"></script>
+<script src="hojas.js"></script>
+<script src="spotify.js"></script>
+<script src="app.js"></script>
+<script src="hoja.js"></script>
+</body>
+</html>
