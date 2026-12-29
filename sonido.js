@@ -10,7 +10,7 @@
       salida = ctx.createGain(); salida.gain.value = 0.55;
       const c = ctx.createDynamicsCompressor(); salida.connect(c); c.connect(ctx.destination);
     }
-    if (ctx.state === 'suspended') ctx.resume();
+    if (ctx.state !== 'running') ctx.resume().catch(() => { }); // en iPhone también puede estar 'interrupted'
     return ctx;
   };
   S.nota = function (midi, cuando, vol) {
@@ -45,6 +45,8 @@
   };
 
   /* ---------- Micrófono ---------- */
+  /* Safari en iPhone y iPad no mezcla el micrófono con el sonido de otra app: si suena Spotify ahí mismo, el micrófono se corta. */
+  S.soloUno = () => /iPhone|iPad|iPod/.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
   const Mic = window.Mic = { activo: false }; let an, flujo, marco, tiempo, corto; const subs = new Set();
   let base = 0, ultimo = 0;
   Mic.encender = async function () {
@@ -59,7 +61,7 @@
   };
   Mic.conectar = function (f) {
     const c = S.ctx(); an = c.createAnalyser(); an.fftSize = 16384; an.smoothingTimeConstant = 0; c.createMediaStreamSource(f).connect(an);
-    marco = new Float32Array(an.frequencyBinCount); tiempo = new Float32Array(16384); corto = new Float32Array(4096);
+    marco = new Float32Array(an.frequencyBinCount); tiempo = new Float32Array(16384); corto = new Float32Array(8192);
     Mic.activo = true; Mic.fuente = f; pintar(); setTimeout(bucle, 25);
   };
   Mic.apagar = function () { if (flujo) flujo.getTracks().forEach(t => t.stop()); Mic.activo = false; pintar(); };
@@ -69,7 +71,9 @@
     for (let i = 0; i < mag.length; i++) mag[i] = Math.pow(10, marco[i] / 20);
     return M.croma(M.picos(mag, ctx.sampleRate / an.fftSize), 0);
   };
-  Mic.altura = function () { an.getFloatTimeDomainData(tiempo); corto.set(tiempo.subarray(tiempo.length - 4096)); return M.altura(corto, ctx.sampleRate); };
+  Mic.altura = function () { an.getFloatTimeDomainData(tiempo); corto.set(tiempo.subarray(tiempo.length - 8192)); return M.altura(corto, ctx.sampleRate); };
+  /* El sistema puede cortar el micrófono (otra app con sonido, una llamada) sin apagarlo. */
+  Mic.cortado = () => { const p = flujo && flujo.getAudioTracks()[0]; return Mic.activo && (ctx.state !== 'running' || (!!p && (p.muted || p.readyState !== 'live'))); };
   Mic.escuchar = function (fn) { subs.add(fn); return () => subs.delete(fn); };
   function bucle() {
     if (!Mic.activo) return;

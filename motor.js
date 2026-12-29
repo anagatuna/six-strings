@@ -186,23 +186,22 @@
   };
 
   /* ---------- Afinador (método McLeod) ---------- */
+  /* Altura de una nota sola. Busca el periodo a baja resolución y lo afina a resolución completa. */
   M.altura = function (x, sr) {
-    const W = x.length, max = Math.min(W >> 1, Math.floor(sr / 60)), min = Math.floor(sr / 1100);
-    let e = 0; for (const v of x) e += v * v;
-    if (Math.sqrt(e / W) < 0.004) return null;
-    const d = new Float64Array(max + 1);
-    for (let t = 0; t <= max; t++) {
-      let a = 0, m = 0; for (let i = 0; i < W - max; i++) { a += x[i] * x[i + t]; m += x[i] * x[i] + x[i + t] * x[i + t]; }
-      d[t] = m ? 2 * a / m : 0;
-    }
-    let t = 1; while (t < max && d[t] > 0) t++;
-    const ps = []; let top = 0;
-    for (t = Math.max(t, min); t < max; t++) if (d[t] > 0 && d[t] > d[t - 1] && d[t] >= d[t + 1]) { ps.push(t); top = Math.max(top, d[t]); }
-    if (top < 0.8) return null;
-    const p = ps.find(q => d[q] >= top * 0.92);
-    const a = d[p - 1], b = d[p], c = d[p + 1], f = sr / (p + 0.5 * (a - c) / (a - 2 * b + c || 1));
-    const midi = 69 + 12 * Math.log2(f / 440), n = Math.round(midi);
-    return { f, midi: n, cents: Math.round((midi - n) * 100) };
+    const L = x.length; let med = 0, e = 0; for (const v of x) med += v / L; for (const v of x) e += (v - med) ** 2; if (Math.sqrt(e / L) < 0.00025) return null;
+    const k = Math.max(1, Math.round(sr / 12000)), n = Math.floor(L / k), y = new Float32Array(n), r = sr / k;
+    for (let i = 0; i < n; i++) { let a = 0; for (let j = 0; j < k; j++) a += x[i * k + j]; y[i] = a / k - med; }
+    const parecido = (z, t, N) => { let a = 0, m = 0; for (let i = 0; i < N; i++) { const p = z[i] - (z === x ? med : 0), q = z[i + t] - (z === x ? med : 0); a += p * q; m += p * p + q * q; } return m ? 2 * a / m : 0; };
+    const max = Math.min(n >> 1, Math.ceil(r / 60)), min = Math.max(2, Math.floor(r / 1100)), d = new Float64Array(max + 2); for (let t = 0; t <= max + 1; t++) d[t] = parecido(y, t, n - max - 1);
+    let t = 1; while (t < max && d[t] > 0) t++; const ps = []; let top = 0;
+    for (t = Math.max(t, min); t <= max; t++) if (d[t] > 0 && d[t] > d[t - 1] && d[t] >= d[t + 1]) { ps.push(t); top = Math.max(top, d[t]); }
+    if (top < 0.75) return null; const p0 = ps.find(q => d[q] >= top * 0.9) * k, N = L - Math.ceil(sr / 60) - 2 * k - 2;
+    let b = -1, p = p0; const fino = {}; const v = q => fino[q] != null ? fino[q] : fino[q] = parecido(x, q, N); for (let q = Math.max(2, p0 - k - 1); q <= p0 + k + 1; q++) if (v(q) > b) { b = v(q); p = q; }
+    const cima = q => { const a = v(q - 1), h = v(q), c = v(q + 1); return q + 0.5 * (a - c) / (a - 2 * h + c || 1); }; let per = cima(p);
+    /* Se mide sobre varias vibraciones seguidas: el error se reparte entre todas. */
+    for (const K of [2, 4, 8]) { if (K * per > L * 0.4) break; const z = Math.round(K * per), M2 = L - z - 6; let w = -1, q = z; const g = {}, u = t => g[t] != null ? g[t] : g[t] = parecido(x, t, M2); for (let t = z - 3; t <= z + 3; t++) if (u(t) > w) { w = u(t); q = t; } if (w < b * 0.85 || Math.abs(q - z) === 3) break; const a1 = u(q - 1), c1 = u(q + 1); per = (q + 0.5 * (a1 - c1) / (a1 - 2 * w + c1 || 1)) / K; }
+    const f = sr / per, exacta = 69 + 12 * Math.log2(f / 440), m = Math.round(exacta);
+    return { f, midi: m, cents: Math.round((exacta - m) * 100), exacta, clara: b };
   };
 
   /* ---------- Cuerda pulsada (Karplus-Strong) ---------- */

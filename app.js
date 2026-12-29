@@ -133,19 +133,32 @@
       return () => { off(); prueba.forEach(clearTimeout); };
     },
     afinar(o, fin) {
-      let fija = null, hist = [], ok = new Set();
-      o.innerHTML = `<svg class="dial" viewBox="0 0 560 250" role="img" aria-label="Tuning meter"><path d="M60 215A250 250 0 0 1 500 215" fill="none" stroke="#1d1d1f" stroke-width="3"/>${[-50, -25, 0, 25, 50].map(c => { const a = c / 50 * 0.95, x = 280 + 250 * Math.sin(a), y = 334 - 250 * Math.cos(a); return `<path d="M${x} ${y}L${280 + 225 * Math.sin(a)} ${334 - 225 * Math.cos(a)}" stroke="#1d1d1f" stroke-width="${c ? 2 : 6}"/>`; }).join('')}<path data-aguja d="M280 334V100" stroke="#0071e3" stroke-width="5" opacity=".2"/><rect x="190" y="150" width="180" height="100" fill="#fff"/><text class="nota" x="280" y="222" text-anchor="middle" fill="#1d1d1f">–</text></svg><p class="oido" aria-live="polite">Play a string.</p><div class="fila cuerdas">${D.CUERDAS.map((m, i) => `<button data-c="${m}" aria-label="String ${6 - i}">${6 - i} ${esc(nom(M.NOM[m % 12]))}</button>`).join('')}</div><p class="suave" style="margin-top:1rem">Tap a string to hear it and lock onto it. Tap again to go back to automatic.</p>${bMic()}${fin ? '<button data-hecho>It’s in tune</button>' : ''}`;
-      Mastil.poner({ notas: D.CUERDAS.map((m, c) => ({ c, f: 0, t: nom(M.NOM[m % 12]) })) }); let mudo = 0;
-      $$('[data-c]', o).forEach(b => b.onclick = () => { const m = +b.dataset.c; fija = fija === m ? null : m; $$('[data-c]', o).forEach(x => x.setAttribute('aria-pressed', +x.dataset.c === fija)); if (fija) { S.nota(m, 0, 0.6); Mastil.vibrar(D.CUERDAS.indexOf(m)); mudo = performance.now() + 2600; } });
+      /* La aguja nunca se queda pegada: hasta 50 cents es proporcional y más allá se comprime. */
+      const giro = c => { const a = Math.abs(c); return Math.sign(c) * (a <= 50 ? a * 0.74 : 37 + 16 * (1 - Math.exp((50 - a) / 180))); };
+      let fija = null, obj = null, hist = [], ok = new Set(), meta = null, pos = 0, bien0 = 0, visto = 0, mudo = 0, vivo = true, corte = false;
+      const punta = (g, r) => { const a = g / 57.3; return `${(280 + r * Math.sin(a)).toFixed(1)} ${(334 - r * Math.cos(a)).toFixed(1)}`; };
+      o.innerHTML = `<svg class="dial" viewBox="0 0 560 262" role="img" aria-label="Tuning meter"><path d="M${punta(-53, 250)}A250 250 0 0 1 ${punta(53, 250)}" fill="none" stroke="#d6d6d6" stroke-width="14" stroke-linecap="round"/><path d="M${punta(giro(-5), 250)}A250 250 0 0 1 ${punta(giro(5), 250)}" fill="none" stroke="#1f7a37" stroke-width="14"/>${[-50, -40, -30, -20, -10, 10, 20, 30, 40, 50].map(c => `<path d="M${punta(giro(c), 232)}L${punta(giro(c), c % 50 ? 222 : 212)}" stroke="#86868b" stroke-width="2"/>`).join('')}<path data-aguja d="M280 206V78" stroke="#0071e3" stroke-width="7" stroke-linecap="round" opacity=".2"/><text class="nota" x="280" y="256" text-anchor="middle" fill="#1d1d1f">–</text></svg><p class="cts" aria-hidden="true"></p><p class="oido" aria-live="polite">Play one string at a time.</p><div class="fila cuerdas">${D.CUERDAS.map((m, i) => `<button data-c="${m}" aria-label="String ${6 - i}" aria-pressed="false">${6 - i} ${esc(nom(M.NOM[m % 12]))}</button>`).join('')}</div><p class="suave" style="margin-top:1rem">String 6 is the thickest. If a string is very loose or was just changed, tap it here first so the app knows which one it is.</p>${bMic()}${fin ? '<button data-hecho>It’s in tune</button>' : ''}`;
+      Mastil.poner({ notas: D.CUERDAS.map((m, c) => ({ c, f: 0, t: nom(M.NOM[m % 12]) })) });
+      const ag = $('[data-aguja]', o), q = $('.oido', o), cts = $('.cts', o), di = (x, k) => { if (q.textContent !== x) q.textContent = x; q.className = 'oido ' + (k || ''); };
+      const limpia = () => { hist = []; meta = null; bien0 = 0; };
+      $$('[data-c]', o).forEach(b => b.onclick = () => { const m = +b.dataset.c; fija = fija === m ? null : m; obj = fija; limpia(); $$('[data-c]', o).forEach(x => x.setAttribute('aria-pressed', +x.dataset.c === fija)); if (fija) { S.nota(m, 0, 0.6); Mastil.vibrar(D.CUERDAS.indexOf(m)); mudo = performance.now() + 1800; $('.nota', o).textContent = nom(M.NOM[m % 12]); di('Listen, then play your string.'); } else di('Play one string at a time.'); });
       if (fin) $('[data-hecho]', o).onclick = fin;
-      return Mic.escuchar(e => {
-        if (e.ahora < mudo || e.nivel < 0.004) return; const h = Mic.altura(); if (!h) return; const v = h.midi + h.cents / 100; hist.push(v); if (hist.length > 7) hist.shift(); const x = [...hist].sort((a, b) => a - b)[hist.length >> 1];
-        const obj = fija || D.CUERDAS.reduce((a, b) => Math.abs(b - x) < Math.abs(a - x) ? b : a), c = Math.round((x - obj) * 100), g = Math.max(-55, Math.min(55, c)) / 50 * 0.95 * 57.3;
-        const ag = $('[data-aguja]', o); ag.setAttribute('transform', `rotate(${g} 280 334)`); ag.setAttribute('opacity', 1); $('.nota', o).textContent = nom(M.NOM[obj % 12]);
-        const q = $('.oido', o), bien = Math.abs(c) <= 5; ag.setAttribute('stroke', bien ? '#14694f' : '#0071e3'); q.className = 'oido ' + (bien ? 'si' : 'no');
-        q.textContent = bien ? 'In tune' : (c < 0 ? 'Too low: tighten' : 'Too high: loosen') + ` string ${6 - D.CUERDAS.indexOf(obj)} (${c > 0 ? '+' : ''}${c} cents)`;
-        if (bien && hist.length === 7) { ok.add(obj); $(`[data-c="${obj}"]`, o).style.borderColor = 'var(--bien)'; if (ok.size === 6 && fin) fin(); }
+      const mueve = () => { if (!vivo) return; if (meta != null) { pos += (giro(meta) - pos) * 0.3; ag.setAttribute('transform', `rotate(${pos.toFixed(2)} 280 334)`); } requestAnimationFrame(mueve); }; mueve();
+      const off = Mic.escuchar(e => {
+        if (Mic.cortado()) { S.ctx(); if (!corte) { corte = e.ahora; } else if (e.ahora - corte > 1500 && !$('[data-rein]', o)) { di('The microphone is cut off. Pause Spotify or any other sound, then restart it.', 'no'); q.insertAdjacentHTML('afterend', '<button data-rein>Restart microphone</button>'); $('[data-rein]', o).onclick = async x => { x.currentTarget.remove(); corte = false; Mic.apagar(); await new Promise(r => setTimeout(r, 60)); if (await Mic.encender()) di('Play one string at a time.'); }; } return; }
+        if (corte) { corte = false; const b = $('[data-rein]', o); if (b) { b.remove(); di('Play one string at a time.'); } }
+        if (e.ahora < mudo) return; const h = e.desde > 70 ? Mic.altura() : null;
+        if (!h || h.clara < 0.88) { if (visto && e.ahora - visto > 1500) { visto = 0; limpia(); ag.setAttribute('opacity', .25); di('Play the string again.'); } return; }
+        let x = h.exacta; if (fija) while (x - fija > 7) x -= 12;
+        const cerca = D.CUERDAS.reduce((a, b) => Math.abs(b - x) < Math.abs(a - x) ? b : a); if (!fija && Math.abs(cerca - x) > 6) return;
+        if (!fija && (obj == null || !visto || Math.abs(obj - x) - Math.abs(cerca - x) > 1)) { if (obj !== cerca) limpia(); obj = cerca; }
+        visto = e.ahora; if (hist.length && Math.abs(hist[hist.length - 1] - x) > 0.6) { if (e.ahora - (hist.salto || 0) > 120 && hist.salto) limpia(); else { hist.salto = hist.salto || e.ahora; return; } } hist.salto = 0;
+        hist.push(x); if (hist.length > 5) hist.shift(); const c = ([...hist].sort((a, b) => a - b)[hist.length >> 1] - obj) * 100, cr = Math.round(c), bien = Math.abs(c) <= 4; if (meta == null) pos = giro(c); meta = c;
+        ag.setAttribute('opacity', 1); ag.setAttribute('stroke', bien ? '#1f7a37' : '#0071e3'); $('.nota', o).textContent = nom(M.NOM[obj % 12]); cts.textContent = (cr > 0 ? '+' : '') + cr + ' cents';
+        const s = 6 - D.CUERDAS.indexOf(obj), a = Math.abs(c); di(bien ? `String ${s} is in tune` : `${c < 0 ? 'Too low. Tighten' : 'Too high. Loosen'} string ${s} ${a > 60 ? 'a lot' : a > 15 ? 'a bit' : 'very slightly'}`, bien ? 'si' : 'no');
+        if (!bien) bien0 = 0; else if (!bien0) bien0 = e.ahora; else if (e.ahora - bien0 > 350) { ok.add(obj); $(`[data-c="${obj}"]`, o).classList.add('lista-c'); if (ok.size === 6 && fin) fin(); }
       });
+      return () => { vivo = false; off(); };
     }
   };
 
