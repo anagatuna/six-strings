@@ -24,13 +24,13 @@
     const cl = x => (x || '').toLowerCase().trim(), ya = (await Biblio.todas()).find(c => (p.uri && c.uri === p.uri) || (c.lineas && cl(c.t) === cl(p.t) && cl(c.ar) === cl(p.ar)));
     if (ya) { if (p.uri && !ya.uri) { Object.assign(ya, { uri: p.uri, web: p.web, img: p.img, dur: p.dur }); await Biblio.guardar(ya); } location.hash = '#cancion/' + ya.id; return; }
     let l = p.lrc || p.plana ? p : null; if (!l) { avisar('Getting the lyrics…'); l = await Letras.de(p); }
-    const c = { id: 'u' + Date.now(), t: p.t, ar: p.ar, uri: p.uri, web: p.web, img: p.img, dur: p.dur || (l && l.dur) || 200, ver: 'facil', fecha: Date.now() }; ponLetra(c, l);
+    const c = { id: 'u' + Date.now(), t: p.t, ar: p.ar, uri: p.uri, web: p.web, img: p.img, dur: p.dur || (l && l.dur) || 200, ver: 'original', fecha: Date.now() }; ponLetra(c, l);
     await Biblio.guardar(c); if (!l) avisar('No lyrics found for this song. You can still add chords.'); else avisar(''); location.hash = '#cancion/' + c.id;
   }
   function ponLetra(c, l) { c.lineas = []; c.aprox = false; if (!l) return; const s = H.leerLRC(l.lrc); if (s.length) c.lineas = s; else { c.lineas = H.leerPlana(l.plana, c.dur); c.aprox = true; } c.lineas = [...c.lineas]; }
   App.buscarLetra = async function (c) {
     const m = /^(.*?)\s+-\s+(.*)$/.exec(c.t); const p = m ? { ar: m[1], t: m[2], dur: c.dur } : { t: c.t, ar: c.ar || '', dur: c.dur };
-    try { const l = await Letras.de(p); if (!l) return avisar('No lyrics found. Rename the song as “Artist - Title” and try again.'); ponLetra(c, l); c.t = l.t; c.ar = l.ar; c.ver = 'facil'; c.lineas = H.colocar(c.segs, c.lineas, c.dur); await Biblio.guardar(c); dispatchEvent(new Event('hashchange')); } catch (e) { avisar(e.message); }
+    try { const l = await Letras.de(p); if (!l) return avisar('No lyrics found. Rename the song as “Artist - Title” and try again.'); ponLetra(c, l); c.t = l.t; c.ar = l.ar; c.ver = 'original'; c.lineas = H.colocar(c.segs, c.lineas, c.dur); await Biblio.guardar(c); dispatchEvent(new Event('hashchange')); } catch (e) { avisar(e.message); }
   };
 
   /* ---------- Inicio y lista ---------- */
@@ -59,14 +59,14 @@
 
   /* ---------- La hoja ---------- */
   App.verHoja = function (c) {
-    let au, url, ver = c.ver || 'facil', editar = false, sel = null, act = -1, linAct = -1, bucle = null, vivo = true, ts = [], vs = [], marcando = -1, pantalla = null;
+    let au, url, ver = c.verElegida ? c.ver : 'original', editar = false, sel = null, act = -1, linAct = -1, bucle = null, vivo = true, ts = [], vs = [], marcando = -1, pantalla = null;
     const salvar = () => Biblio.guardar(c).catch(() => avisar('The change wasn’t saved.'));
     c.fecha = Date.now(); salvar(); c.lineas.forEach(l => l.ac = l.ac || []); c.desfase = c.desfase || 0;
     if (c.audio) { url = URL.createObjectURL(c.audio); au = new Audio(url); au.preservesPitch = true; }
     else if (c.uri && Spotify.conectado()) au = Spotify.reloj(c.uri, c.dur, avisar, p => { const o = $('.otra'); if (o && o.dataset.u !== p.uri) { o.dataset.u = p.uri; o.innerHTML = `Spotify is playing ${esc(p.t)}. <button>Open it</button>`; $('button', o).onclick = () => abrirPista(p).catch(x => avisar(x.message)); } });
     else au = App.reloj(c.dur);
     const capoRec = () => ts.length ? H.capo(ts, ver) : { capo: 0, formas: [], barras: [] };
-    const capo = () => c.capoManual != null ? c.capoManual : ver === 'original' && c.capoHoja ? c.capoHoja : capoRec().capo;
+    const capo = () => c.capoManual != null ? c.capoManual : ver === 'original' ? c.capoHoja || 0 : capoRec().capo;
     const t = () => au.currentTime + c.desfase, ir = s => { au.currentTime = Math.max(0, Math.min(c.dur - 0.1, s - c.desfase)); };
     vista.innerHTML = `<div class="hoja"><div class="cab">${c.img ? `<img src="${esc(c.img)}" alt="" width="72" height="72">` : ''}<div><p class="mig"><a href="#canciones">Songs</a></p><h1>${esc(c.t)}</h1><p class="suave">${esc(c.ar || '')}${c.web ? ` <a href="${esc(c.web)}" target="_blank" rel="noopener">Open in Spotify</a>` : ''}</p></div></div>
       <p class="otra"></p><div class="ver" role="group" aria-label="Version">${Object.entries(VER).map(([k, n]) => `<button data-v="${k}">${n}</button>`).join('')}</div>
@@ -82,9 +82,9 @@
     function pintar() {
       calcular(); $$('[data-v]').forEach(b => b.setAttribute('aria-pressed', b.dataset.v === ver)); $('.tiempo output').textContent = (c.desfase > 0 ? '+' : '') + c.desfase.toFixed(2) + ' s';
       const k = capo(), r = capoRec(), usa = [...new Set(vs.map(a => a.v))], bs = usa.filter(H.barra);
-      $('.capo').innerHTML = ts.length ? `<p>${POR[ver]} ${bs.length ? `Barre chords: ${bs.map(nom).map(esc).join(', ')}.` : 'No barre chords.'}</p><div class="fila"><label>Capo <select>${opciones([0, 1, 2, 3, 4, 5, 6, 7, 8, 9], k, v => v == 0 ? 'none' : 'fret ' + v)}</select></label>${r.capo === k ? `<span class="rec">Recommended</span>` : `<button data-rec>Use ${r.capo ? 'capo ' + r.capo : 'no capo'} (recommended)</button>`}</div>` : capta ? '' : `<div class="panel empieza"><h2>Get the chords</h2><p>${c.audio ? 'The app can read them from your audio file.' : 'Play the song out loud. The chords appear over the words as it plays, and stay saved.'}</p><button class="primario" data-toma>${c.audio ? 'Read the audio' : 'Play and get the chords'}</button><p class="o">Want them right now? Copy the sheet from a chord site, come back and paste it.</p><div class="fila"><a class="boton" target="_blank" rel="noopener" href="${UG()}">Find on Ultimate Guitar</a><button data-porta>Paste chords</button></div></div>`;
+      $('.capo').innerHTML = ts.length ? `<p>${POR[ver]} ${bs.length ? `Barre chords: ${bs.map(nom).map(esc).join(', ')}.` : 'No barre chords.'}</p><p class="pon">${k ? `<strong>Put your capo on fret ${k}.</strong> Without it, these chords won’t match the song.` : 'Play without a capo.'}</p>${c.oidos && c.det !== 2 && !capta ? '<p class="fila"><span>These chords were heard by an older, less accurate version.</span><button data-otra>Listen again</button></p>' : ''}<div class="fila"><label>Capo <select>${opciones([0, 1, 2, 3, 4, 5, 6, 7, 8, 9], k, v => v == 0 ? 'none' : 'fret ' + v)}</select></label>${r.capo === k ? `<span class="rec">Recommended</span>` : `<button data-rec>Use ${r.capo ? 'capo ' + r.capo : 'no capo'} (recommended)</button>`}</div>` : capta ? '' : `<div class="panel empieza"><h2>Get the chords</h2><p>${c.audio ? 'The app can read them from your audio file.' : 'Play the song out loud. The chords appear over the words as it plays, and stay saved.'}</p><button class="primario" data-toma>${c.audio ? 'Read the audio' : 'Play and get the chords'}</button><p class="o">Want them right now? Copy the sheet from a chord site, come back and paste it.</p><div class="fila"><a class="boton" target="_blank" rel="noopener" href="${UG()}">Find on Ultimate Guitar</a><button data-porta>Paste chords</button></div></div>`;
       const tm = $('[data-toma]'); if (tm) tm.onclick = () => c.audio ? leerAudio() : oir(false); const po = $('[data-porta]'); if (po) po.onclick = async () => { let x = ''; try { x = await navigator.clipboard.readText(); } catch (e) { } if (H.leerHoja(x).acordes) return pegar(x); abrirPanel(true); $('textarea', panel).focus(); avisar('Paste the chord sheet in the box.'); };
-      const s = $('.capo select'); if (s) s.onchange = () => { c.capoManual = +s.value; salvar(); pintar(); }; const q = $('[data-rec]'); if (q) q.onclick = () => { c.capoManual = r.capo; salvar(); pintar(); };
+      const s = $('.capo select'); if (s) s.onchange = () => { c.capoManual = +s.value; salvar(); pintar(); }; const ot = $('[data-otra]'); if (ot) ot.onclick = () => oir(false); const q = $('[data-rec]'); if (q) q.onclick = () => { c.capoManual = r.capo; salvar(); pintar(); };
       $('.formas').innerHTML = usa.map(n => `<button data-oir="${esc(n)}"><b>${esc(nom(n))}</b>${diagrama(n, 1)}</button>`).join(''); $$('[data-oir]').forEach(b => b.onclick = () => S.rasguear(b.dataset.oir, 0, false, capo()));
       const por = {}; vs.forEach((a, i) => (por[a.l] = por[a.l] || []).push({ ...a, i }));
       texto.innerHTML = c.lineas.map((l, i) => {
@@ -110,7 +110,7 @@
     const bloquea = async si => { try { if (si && navigator.wakeLock && !pantalla) { pantalla = 1; pantalla = await navigator.wakeLock.request('screen'); pantalla.onrelease = () => pantalla = null; } else if (!si && pantalla && pantalla.release) { pantalla.release(); pantalla = null; } } catch (e) { pantalla = null; } };
     play.onclick = () => { if (au.paused) { if (au.currentTime >= c.dur - 0.5) au.currentTime = 0; Promise.resolve(au.play()).catch(() => au.remoto || avisar('The browser couldn’t play this audio.')); } else au.pause(); };
     barra.oninput = () => { moviendo = true; if (!au.remoto) au.currentTime = +barra.value; }; barra.onchange = () => { moviendo = false; au.currentTime = +barra.value; };
-    $$('[data-v]').forEach(b => b.onclick = () => { ver = c.ver = b.dataset.v; c.capoManual = null; if (editar) alternar(); salvar(); pintar(); });
+    $$('[data-v]').forEach(b => b.onclick = () => { ver = c.ver = b.dataset.v; c.verElegida = true; c.capoManual = null; if (editar) alternar(); salvar(); pintar(); });
     const ve = $('[data-ve]'); if (ve) ve.onchange = () => au.playbackRate = +ve.value;
     $$('[data-df]').forEach(b => b.onclick = () => { c.desfase = Math.round((c.desfase + +b.dataset.df) * 100) / 100; salvar(); pintar(); });
     $('[data-bu]').onclick = e => { if (bucle) bucle = null; else { marcar(); const l = Math.max(0, linAct); if (!c.lineas[l]) return; bucle = [c.lineas[l].s, c.lineas[l + 1] ? c.lineas[l + 1].s : c.dur]; if (bucle[1] - bucle[0] < 1) bucle[1] = bucle[0] + 1; ir(bucle[0] - 0.4); } e.currentTarget.setAttribute('aria-pressed', !!bucle); e.currentTarget.textContent = bucle ? 'Stop loop' : 'Loop line'; };
@@ -138,14 +138,14 @@
     $('[data-mas]').onclick = () => abrirPanel(panel.hidden);
     function pegar(txt) { const h = H.leerHoja(txt); if (!h.acordes) return avisar('No chords found in that text. Copy the part with the chords above the words.'); const letra = c.lineas.filter(l => l.x).map(l => ({ s: l.s, x: l.x })), r = H.unir(h.lineas, c.aprox ? [] : letra, c.dur); c.aprox = !!r.aprox; c.lineas = [...r]; c.capoHoja = h.capo; c.capoManual = null; c.oidos = null; salvar(); panel.hidden = true; pintar(); avisar(r.sinCasar ? 'Those words don’t match this song’s lyrics, so the timing is approximate.' : r.aprox ? 'Chords added. The timing is approximate: fix it at the bottom of the page.' : 'Chords added and lined up with the lyrics.'); }
     const oidos = segs => { if (!segs.some(s => s.n !== 'N')) return avisar('No clear chords were heard. Turn the volume up and try again.'); c.lineas = H.colocar(segs, c.lineas, c.dur); c.capoManual = null; c.capoHoja = 0; salvar(); panel.hidden = true; pintar(); avisar('Chords added. They’re an estimate: tap Edit to fix any.'); };
-    async function leerAudio() { try { let sg = c.segs; if (!sg) { avisar('Reading the audio…'); const b = await S.ctx().decodeAudioData(await c.audio.arrayBuffer()), oc = new OfflineAudioContext(1, Math.ceil(b.duration * 11025), 11025), s = oc.createBufferSource(); s.buffer = b; s.connect(oc.destination); s.start(); sg = (await M.analizarAudio((await oc.startRendering()).getChannelData(0), 11025)).segs; } oidos(sg); } catch (x) { console.error(x); avisar('That audio couldn’t be read.'); } }
+    async function leerAudio() { try { let sg = c.det === 2 ? c.segs : null; if (!sg) { avisar('Reading the audio…'); const b = await S.ctx().decodeAudioData(await c.audio.arrayBuffer()), oc = new OfflineAudioContext(1, Math.ceil(b.duration * 11025), 11025), s = oc.createBufferSource(); s.buffer = b; s.connect(oc.destination); s.start(); sg = (await M.analizarAudio((await oc.startRendering()).getChannelData(0), 11025)).segs; c.segs = sg; c.det = 2; } oidos(sg); } catch (x) { console.error(x); avisar('That audio couldn’t be read.'); } }
     async function oir(tab) {
       if (capta) return; const est = $('.escucha'); let f, cerrar = () => { }; S.ctx();
       if (tab) { try { f = await navigator.mediaDevices.getDisplayMedia({ video: true, audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false } }); } catch (e) { return avisar('No tab was shared.'); } cerrar = () => f.getTracks().forEach(x => x.stop()); if (!f.getAudioTracks().length) { cerrar(); return avisar('The tab was shared without sound. Try again and turn on tab audio sharing.'); } }
       else { const antes = Mic.activo; if (!await Mic.encender()) return; f = Mic.fuente; if (!antes) cerrar = () => Mic.apagar(); }
       if (!vivo) return cerrar();
       const x = S.ctx(), src = x.createMediaStreamSource(f), lp = x.createBiquadFilter(), sp = x.createScriptProcessor(4096, 1, 1), g = x.createGain(); lp.frequency.value = 3500; g.gain.value = 0; src.connect(lp); lp.connect(sp); sp.connect(g); g.connect(x.destination);
-      const k = Math.round(x.sampleRate / 11025), sr = x.sampleRate / k, paso = 4096 / k, salto = paso / sr, buf = new Float32Array(4096), letra = c.lineas.filter(l => l.x).map(l => ({ s: l.s, x: l.x })), previos = c.oidos;
+      const k = Math.round(x.sampleRate / 11025), sr = x.sampleRate / k, paso = 4096 / k, salto = paso / sr, buf = new Float32Array(4096), letra = c.lineas.filter(l => l.x).map(l => ({ s: l.s, x: l.x })); if (c.det !== 2) { c.oidos = null; c.det = 2; c.capoManual = null; c.capoHoja = 0; }
       let cu = [], en = [], ini = null, ult = 0, callado = 0, quieto = 0, hay = !!ts.length;
       est.hidden = false; est.innerHTML = `<span>${tab ? 'Listening. Press play in the other tab, and here at the same moment.' : 'Listening. The chords appear as the song plays.'}</span><button data-fin>Stop</button>`; const dice = q => $('span', est).textContent = q;
       /* Coloca lo oído hasta ahora; la canción se puede ir siguiendo mientras tanto. */

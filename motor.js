@@ -99,38 +99,49 @@
   };
 
   /* ---------- De cuadros a acordes con tiempo ---------- */
+  /* 1) notas que se sostienen (la batería y la voz cambian; el acorde se queda)
+     2) tonalidad de la canción  3) camino más probable, con cambios al pulso. */
+  const GRADOS = [[0, ''], [2, 'm'], [4, 'm'], [5, ''], [7, ''], [9, 'm']], PRESTADOS = [[4, ''], [2, ''], [10, ''], [5, 'm'], [9, ''], [7, 'm'], [0, 'm']];
+  M.AJ = { med: 3, sua: 1, bajo: 0.18, prest: 0.02, fuera: 0.075, cambio: 6, gan: 16, sept: 0.09, pulso: 6, rep: 20, peso: 0.8, ctx: 15, plano: 0.4 };
+  const mediana = v => { const a = v.slice().sort((x, y) => x - y); return a[a.length >> 1]; };
   M.analizar = function (cuadros, energia, salto) {
-    let sx = 0, sy = 0;
+    const J = M.AJ, N = cuadros.length, LO = 38, HI = 88, A = HI - LO + 1; let sx = 0, sy = 0;
     for (const q of cuadros) for (const [m, w] of q) { sx += w * Math.cos(2 * Math.PI * m); sy += w * Math.sin(2 * Math.PI * m); }
     const desv = Math.atan2(sy, sx) / (2 * Math.PI);
-    const N = cuadros.length, K = VOC.length + 1;
-    const orden = Array.from(energia).sort((a, b) => a - b), ref = orden[Math.floor(N * 0.9)] || 0;
-    const total = new Float64Array(12), back = [], CAMBIO = 5, GAN = 14;
-    let prev = new Float64Array(K);
-    for (let i = 0; i < N; i++) {
-      const c = M.croma(cuadros[i], desv), mudo = energia[i] < Math.max(1e-4, ref * 0.03);
-      if (!mudo) for (let j = 0; j < 12; j++) total[j] += c[j];
-      let bi = 0; for (let k = 1; k < K; k++) if (prev[k] > prev[bi]) bi = k;
-      const cur = new Float64Array(K), bk = new Int16Array(K);
-      for (let k = 0; k < K; k++) {
-        const e = k === K - 1 ? (mudo ? 1 : 0.55) : (mudo ? 0.3 : M.punt(c, VOC[k].r, VOC[k].t) - VOC[k].pen);
-        const cambia = i > 0 && prev[bi] - CAMBIO > prev[k];
-        cur[k] = (cambia ? prev[bi] - CAMBIO : prev[k]) + GAN * e;
-        bk[k] = cambia ? bi : k;
-      }
-      back.push(bk); prev = cur;
+    const orden = Array.from(energia).sort((a, b) => a - b), ref = orden[Math.floor(N * 0.9)] || 0, mudo = Array.from(energia, e => e < Math.max(1e-4, ref * 0.03));
+    // Intensidad de cada nota en cada cuadro
+    const nota = Array.from({ length: A }, () => new Float32Array(N)), flujo = new Float32Array(N);
+    cuadros.forEach((q, i) => { let s = 0; for (const [m, w] of q) { const x = m - desv, n = Math.round(x), d = Math.abs(x - n); if (n >= LO && n <= HI) { const v = w * Math.max(0, 1 - d * 1.5); if (v > nota[n - LO][i]) nota[n - LO][i] = v; } } for (let k = 0; k < A; k++) s += nota[k][i] ** 2; s = Math.sqrt(s) || 1; for (let k = 0; k < A; k++) { nota[k][i] /= s; if (i) flujo[i] += Math.max(0, nota[k][i] - nota[k][i - 1]); } });
+    // Mediana en el tiempo
+    const agudo = Array.from({ length: N }, () => new Float64Array(12)), grave = Array.from({ length: N }, () => new Float64Array(12)), W = J.med;
+    for (let k = 0; k < A; k++) { const f = nota[k]; let hay = false; for (let i = 0; i < N; i++) if (f[i]) { hay = true; break; } if (!hay) continue; const pc = (k + LO) % 12, m = k + LO, pa = m < 48 ? 0.5 : m > 76 ? 0.5 : 1, pb = m <= 52 ? 1 : m <= 57 ? 0.4 : 0;
+      for (let i = 0; i < N; i++) { const v = mediana(Array.from(f.subarray(Math.max(0, i - W), i + W + 1))); if (v) { agudo[i][pc] += J.plano ? Math.pow(v, 1 - J.plano) * pa : v * pa; grave[i][pc] += v * pb; } } }
+    const norma = v => { let s = 0; for (const q of v) s += q * q; s = Math.sqrt(s); if (s) for (let j = 0; j < 12; j++) v[j] /= s; return v; };
+    const suave = (X, r) => { const O = []; const ac = new Float64Array(12); let a = 0, b = -1; for (let i = 0; i < N; i++) { while (b < Math.min(N - 1, i + r)) { b++; for (let j = 0; j < 12; j++) ac[j] += X[b][j]; } while (a < i - r) { for (let j = 0; j < 12; j++) ac[j] -= X[a][j]; a++; } O.push(norma(Float64Array.from(ac, v => Math.max(0, v)))); } return O; };
+    const C = suave(agudo, J.sua), B = suave(grave, J.sua);
+    const K = VOC.length + 1, em = C.map((c, i) => { const v = new Float64Array(K); VOC.forEach((q, k) => v[k] = M.punt(c, q.r, q.t) + J.bajo * (B[i][q.r] + 0.35 * B[i][(q.r + 7) % 12]) - (q.t === '7' ? J.sept : 0)); v[K - 1] = mudo[i] ? 3 : -1; return v; });
+    // Las canciones repiten: cada momento se promedia con los pasajes que más se le parecen
+    if (J.rep && N > 120) {
+      const ds = [-J.ctx, 0, J.ctx, 2 * J.ctx], D = ds.length * 12, F = new Float32Array(N * D); for (let i = 0; i < N; i++) ds.forEach((d, z) => { const c = C[Math.max(0, Math.min(N - 1, i + d))]; for (let j = 0; j < 12; j++) F[i * D + z * 12 + j] = c[j]; });
+      const paso = N > 1400 ? 2 : 1, cop = em.map(v => v.slice());
+      for (let i = 0; i < N; i++) { if (mudo[i]) continue; const top = []; for (let q = i % paso; q < N; q += paso) { if (Math.abs(q - i) < 16 || mudo[q]) continue; let v = 0; const a = i * D, b = q * D; for (let j = 0; j < D; j++) v += F[a + j] * F[b + j]; if (top.length < J.rep) { top.push([v, q]); if (top.length === J.rep) top.sort((x, y) => x[0] - y[0]); } else if (v > top[0][0]) { top[0] = [v, q]; let z = 0; while (z + 1 < top.length && top[z][0] > top[z + 1][0]) { const t = top[z]; top[z] = top[z + 1]; top[z + 1] = t; z++; } } }
+        let w = 1; const e = em[i]; for (const [v, q] of top) { const p = J.peso * Math.max(0, v / ds.length - 0.75) * 4 / J.rep * 3; w += p; for (let k = 0; k < K - 1; k++) e[k] += p * cop[q][k]; } for (let k = 0; k < K - 1; k++) e[k] /= w; }
     }
-    let k = 0; for (let j = 1; j < K; j++) if (prev[j] > prev[k]) k = j;
-    const ruta = new Array(N);
-    for (let i = N - 1; i >= 0; i--) { ruta[i] = k; k = back[i][k]; }
-    const segs = [];
-    ruta.forEach((q, i) => {
-      const n = q === K - 1 ? 'N' : VOC[q].n, u = segs[segs.length - 1];
-      if (u && u.n === n) u.f = (i + 1) * salto; else segs.push({ n, i: i * salto, f: (i + 1) * salto });
-    });
-    for (let i = segs.length - 1; i > 0; i--) if (segs[i].f - segs[i].i < 0.35) { segs[i - 1].f = segs[i].f; segs.splice(i, 1); }
+    // Tonalidad: la escala cuyos acordes explican mejor toda la canción
+    const idx = (r, t) => VOC.findIndex(q => q.r === (r + 12) % 12 && q.t === t); let tono = 0, mejorT = -1e9; const total = new Float64Array(12); C.forEach((c, i) => { if (!mudo[i]) for (let j = 0; j < 12; j++) total[j] += c[j]; });
+    for (let r = 0; r < 12; r++) { const ks = GRADOS.map(([g, t]) => idx(r + g, t)); let s = 0; em.forEach((v, i) => { if (mudo[i]) return; let b = -1; ks.forEach(k => b = Math.max(b, v[k])); s += b; }); if (s > mejorT) { mejorT = s; tono = r; } }
+    const pena = VOC.map(q => { const g = (q.r - tono + 12) % 12, t = q.t === '7' ? '' : q.t; if (GRADOS.some(x => x[0] === g && x[1] === t)) return q.t === '7' && g !== 7 ? 0.02 : 0; return PRESTADOS.some(x => x[0] === g && x[1] === t) ? J.prest : J.fuera; }).concat(0);
+    // Cambiar cuesta menos donde entran notas nuevas
+    const mf = flujo.reduce((a, b) => a + b, 0) / N || 1, coste = Array.from(flujo, (f, i) => J.cambio + J.pulso * (1 - Math.min(2, Math.max(f, flujo[i - 1] || 0, flujo[i + 1] || 0) / mf)));
+    const back = []; let prev = new Float64Array(K);
+    for (let i = 0; i < N; i++) { let bi = 0; for (let k = 1; k < K; k++) if (prev[k] > prev[bi]) bi = k; const cur = new Float64Array(K), bk = new Int16Array(K), cc = Math.max(1, coste[i]); for (let k = 0; k < K; k++) { const x = i > 0 && prev[bi] - cc > prev[k]; cur[k] = (x ? prev[bi] - cc : prev[k]) + J.gan * salto / 0.093 * (em[i][k] - pena[k]); bk[k] = x ? bi : k; } back.push(bk); prev = cur; }
+    let k = 0; for (let j = 1; j < K; j++) if (prev[j] > prev[k]) k = j; const ruta = new Array(N); for (let i = N - 1; i >= 0; i--) { ruta[i] = k; k = back[i][k]; }
+    const segs = []; ruta.forEach((q, i) => { const n = q === K - 1 ? 'N' : VOC[q].n, u = segs[segs.length - 1]; if (u && u.n === n) u.f = (i + 1) * salto; else segs.push({ n, i: i * salto, f: (i + 1) * salto }); });
+    for (let i = segs.length - 1; i > 0; i--) if (segs[i].f - segs[i].i < 0.45) { segs[i - 1].f = segs[i].f; segs.splice(i, 1); }
     for (let i = segs.length - 1; i > 0; i--) if (segs[i].n === segs[i - 1].n) { segs[i - 1].f = segs[i].f; segs.splice(i, 1); }
-    return { segs, tono: M.tonalidad(total), desv: Math.round(desv * 100) };
+    // Mayor o su relativa menor: la que más suena
+    const du = {}; segs.forEach(s => du[s.n] = (du[s.n] || 0) + s.f - s.i); const ma = NOM[tono], me = NOM[(tono + 9) % 12] + 'm', pf = segs.filter(s => s.n !== 'N')[0];
+    return { segs, tono: (du[me] || 0) + (pf && pf.n === me ? 4 : 0) > (du[ma] || 0) + (pf && pf.n === ma ? 4 : 0) ? me : ma, desv: Math.round(desv * 100) };
   };
   M.tonalidad = function (c) {
     const may = [6.35, 2.23, 3.48, 2.33, 4.38, 4.09, 2.52, 5.19, 2.39, 3.66, 2.29, 2.88], men = [6.33, 2.68, 3.52, 5.38, 2.6, 3.53, 2.54, 4.75, 3.98, 2.69, 3.34, 3.17];

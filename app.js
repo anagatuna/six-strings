@@ -234,7 +234,7 @@
       const sr = 11025, oc = new OfflineAudioContext(1, Math.ceil(b.duration * sr), sr), s = oc.createBufferSource(); s.buffer = b; s.connect(oc.destination); s.start(); const m = (await oc.startRendering()).getChannelData(0);
       p.innerHTML = '<p>Finding the chords…</p><progress max="1" value="0"></progress>'; const bar = $('progress', p);
       const r = await M.analizarAudio(m, sr, v => bar.value = v);
-      const c = { id: 'u' + Date.now(), t: arch.name.replace(/\.[^.]+$/, ''), segs: r.segs, tono: r.tono, bpm: r.bpm, dur: b.duration, audio: arch, letra: '', capo: mejorCapo(r.segs), fecha: Date.now() };
+      const c = { id: 'u' + Date.now(), t: arch.name.replace(/\.[^.]+$/, ''), det: 2, segs: r.segs, tono: r.tono, bpm: r.bpm, dur: b.duration, audio: arch, letra: '', capo: mejorCapo(r.segs), fecha: Date.now() };
       await Biblio.guardar(c); if (location.hash === aqui) location.hash = '#cancion/' + c.id; else avisar('Ready: ' + c.t);
     } catch (e) { console.error(e); p.innerHTML = e.name === 'QuotaExceededError' ? '<p>The browser is out of space. Delete a song and try again.</p>' : '<p>That file couldn’t be read. Try an unprotected MP3, WAV or M4A longer than one second.</p>'; }
   }
@@ -257,7 +257,7 @@
     const soltar = () => { sp.onaudioprocess = null; src.disconnect(); lp.disconnect(); sp.disconnect(); f.getTracks().forEach(t => t.stop()); cerrarPest = null; };
     const fin = async () => {
       if (!cerrarPest) return; soltar(); if (cu.length < 30) { p.textContent = 'There wasn’t enough sound to find chords.'; return; }
-      const r = M.analizar(cu, en, paso / sr), t = { id: 'u' + Date.now(), t: 'Song heard on ' + new Date().toLocaleDateString('en'), segs: r.segs, tono: r.tono, bpm: null, dur: cu.length * paso / sr, letra: '', capo: mejorCapo(r.segs), fecha: Date.now() };
+      const r = M.analizar(cu, en, paso / sr), t = { id: 'u' + Date.now(), t: 'Song heard on ' + new Date().toLocaleDateString('en'), det: 2, segs: r.segs, tono: r.tono, bpm: null, dur: cu.length * paso / sr, letra: '', capo: mejorCapo(r.segs), fecha: Date.now() };
       await Biblio.guardar(t); location.hash = '#cancion/' + t.id;
     };
     cerrarPest = soltar; $('[data-fin]', p).onclick = fin; f.getTracks().forEach(t => t.onended = fin);

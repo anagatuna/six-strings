@@ -50,7 +50,7 @@
   Mic.encender = async function () {
     if (Mic.activo) return true;
     try {
-      flujo = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false } });
+      flujo = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false, voiceIsolation: false } });
     } catch (e) {
       window.avisar(e.name === 'NotFoundError' ? 'No microphone is connected. Plug one in or use the manual buttons.' : 'The browser blocked the microphone. Allow it from the icon next to the address, then try again.');
       return false;
