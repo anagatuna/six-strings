@@ -94,23 +94,23 @@
     const zurdo = window.App && App.datos.zurdo; trastes = W < 700 ? 7 : 14;
     cuerpo = W * (W < 700 ? 0.7 : 0.79); const x0 = 46, k = (cuerpo - x0) / (1 - 2 ** (-trastes / 12)), xf = n => x0 + k * (1 - 2 ** (-n / 12)); X = x => zurdo ? W - x : x; Mastil.xf = xf;
     const rect = (a, b, y, h, f) => el('rect', { x: Math.min(X(a), X(b)), y, width: Math.abs(b - a), height: h, fill: f });
-    rect(cuerpo, W, 0, H, '#7fb5a4'); // cuerpo surf green
-    el('circle', { cx: X(cuerpo + (W - cuerpo) * 0.5), cy: H / 2, r: H * 0.36, fill: '#1d1210' }); el('circle', { cx: X(cuerpo + (W - cuerpo) * 0.5), cy: H / 2, r: H * 0.41, fill: 'none', stroke: '#f4f8f4', 'stroke-width': 3 });
+    rect(cuerpo, W, 0, H, '#d8b27c'); // cuerpo surf green
+    el('circle', { cx: X(cuerpo + (W - cuerpo) * 0.5), cy: H / 2, r: H * 0.36, fill: '#1d1d1f' }); el('circle', { cx: X(cuerpo + (W - cuerpo) * 0.5), cy: H / 2, r: H * 0.41, fill: 'none', stroke: '#fff', 'stroke-width': 3 });
     [3, 5, 7, 9, 12].filter(n => n <= trastes).forEach(n => { const cx = X((xf(n - 1) + xf(n)) / 2); (n === 12 ? [0.3, 0.7] : [0.5]).forEach(y => el('circle', { cx, cy: H * y, r: 6, fill: '#cfd9d0', opacity: 0.55 })); });
     for (let n = 1; n <= trastes; n++) el('line', { x1: X(xf(n)), x2: X(xf(n)), y1: 0, y2: H, stroke: '#a9aca5', 'stroke-width': 2.5 });
     rect(x0 - 7, x0, 0, H, '#ece7d5');
     cuerdas = D.CUERDAS.map((m, i) => el('path', { d: `M0 ${Y(i)}H${W}`, stroke: i < 3 ? '#d8b679' : '#e3e7e6', 'stroke-width': 3.6 - i * 0.45, fill: 'none' }));
     const punto = (c, f, txt, rojo) => {
       if (f > trastes) return; const x = f === 0 ? 21 : (xf(f - 1) + xf(f)) / 2;
-      el('circle', { cx: X(x), cy: Y(c), r: 12.5, fill: rojo ? '#c8232c' : '#f6f4ea', stroke: '#1d1210', 'stroke-width': 1.5, 'pointer-events': 'none' });
-      el('text', { x: X(x), y: Y(c) + 5, 'text-anchor': 'middle', 'font-size': 14, 'font-weight': 700, fill: rojo ? '#fff' : '#1d1210', 'pointer-events': 'none' }, txt);
+      el('circle', { cx: X(x), cy: Y(c), r: 12.5, fill: rojo ? '#0071e3' : '#fff', stroke: '#1d1d1f', 'stroke-width': 1.5, 'pointer-events': 'none' });
+      el('text', { x: X(x), y: Y(c) + 5, 'text-anchor': 'middle', 'font-size': 14, 'font-weight': 700, fill: rojo ? '#fff' : '#1d1d1f', 'pointer-events': 'none' }, txt);
     };
     if (estado.acorde) {
       const f = D.forma(estado.acorde);
-      if (f) f.t.forEach((q, i) => q < 0 ? el('text', { x: X(21), y: Y(i) + 6, 'text-anchor': 'middle', 'font-size': 18, fill: '#f6f4ea' }, '×') : punto(i, q, q ? f.d[i] || '' : '○'));
+      if (f) f.t.forEach((q, i) => q < 0 ? el('text', { x: X(21), y: Y(i) + 6, 'text-anchor': 'middle', 'font-size': 18, fill: '#fff' }, '×') : punto(i, q, q ? f.d[i] || '' : '○'));
     }
     (estado.notas || []).forEach(n => punto(n.c, n.f, n.t, n.r));
-    el('text', { x: X(cuerpo + (W - cuerpo) / 2), y: H / 2 + 6, 'text-anchor': 'middle', 'font-size': W < 700 ? 15 : 19, 'font-weight': 700, fill: '#f6f4ea', stroke: '#1d1210', 'stroke-width': 5, 'paint-order': 'stroke', 'pointer-events': 'none' }, estado.acorde ? 'Strum ' + App.nom(estado.acorde) : 'Strum here');
+    el('text', { x: X(cuerpo + (W - cuerpo) / 2), y: H / 2 + 6, 'text-anchor': 'middle', 'font-size': W < 700 ? 15 : 19, 'font-weight': 700, fill: '#fff', stroke: '#1d1d1f', 'stroke-width': 5, 'paint-order': 'stroke', 'pointer-events': 'none' }, estado.acorde ? 'Strum ' + App.nom(estado.acorde) : 'Strum here');
   };
   Mastil.vibrar = function (i) { amp[i] = matchMedia('(prefers-reduced-motion: reduce)').matches ? 1.5 : 6; if (!anim) anim = requestAnimationFrame(mover); };
   function mover(t) {

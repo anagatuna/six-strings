@@ -4,7 +4,7 @@
   const M = window.Motor, D = window.Datos, S = window.Sonido, vista = document.getElementById('vista');
   const $ = (s, r) => (r || vista).querySelector(s), $$ = (s, r) => [...(r || vista).querySelectorAll(s)];
   const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-  let tAviso; const avisar = window.avisar = t => { const a = document.getElementById('aviso'); a.textContent = t; clearTimeout(tAviso); tAviso = setTimeout(() => a.textContent = '', 6000); };
+  let tAviso; const avisar = window.avisar = t => { const a = document.getElementById('aviso'); const ver = v => { if (a.showPopover) { if (a.matches(':popover-open')) a.hidePopover(); if (v) a.showPopover(); } }; a.textContent = t; ver(t); clearTimeout(tAviso); tAviso = setTimeout(() => { a.textContent = ''; ver(false); }, 5000); };
 
   /* ---------- Datos guardados en este navegador ---------- */
   const inicial = { nivel: null, meta: 10, dias: {}, hechas: {}, latino: false, zurdo: false, cambios: {} };
@@ -27,17 +27,17 @@
     const f = D.forma(n); if (!f) return '';
     const ps = f.t.filter(q => q > 0), max = Math.max(...ps, 0), ini = max > 4 ? Math.min(...ps) : 1, x = i => 22 + (datos.zurdo ? 5 - i : i) * 19, y = q => 26 + q * 24;
     let s = '';
-    for (let i = 0; i < 6; i++) s += `<path d="M${x(i)} 26V122" stroke="#14302f" stroke-width="${2.2 - i * 0.22}"/>`;
-    for (let q = 0; q < 5; q++) s += `<path d="M22 ${y(q)}H117" stroke="#14302f" stroke-width="${q === 0 && ini === 1 ? 5 : 1.2}"/>`;
-    if (ini > 1) s += `<text x="${datos.zurdo ? 132 : 9}" y="43" font-size="13" text-anchor="middle" fill="#14302f">${ini}</text>`;
-    if (f.cejilla) { const c = f.t.map((q, i) => q === f.cejilla && f.d[i] === 1 ? i : -1).filter(i => i >= 0), a = x(Math.min(...c)), b = x(Math.max(...c)); s += `<rect x="${Math.min(a, b) - 8}" y="${y(f.cejilla - ini) + 4}" width="${Math.abs(a - b) + 16}" height="16" rx="8" fill="#14302f"/>`; }
+    for (let i = 0; i < 6; i++) s += `<path d="M${x(i)} 26V122" stroke="#1d1d1f" stroke-width="${2.2 - i * 0.22}"/>`;
+    for (let q = 0; q < 5; q++) s += `<path d="M22 ${y(q)}H117" stroke="#1d1d1f" stroke-width="${q === 0 && ini === 1 ? 5 : 1.2}"/>`;
+    if (ini > 1) s += `<text x="${datos.zurdo ? 132 : 9}" y="43" font-size="13" text-anchor="middle" fill="#1d1d1f">${ini}</text>`;
+    if (f.cejilla) { const c = f.t.map((q, i) => q === f.cejilla && f.d[i] === 1 ? i : -1).filter(i => i >= 0), a = x(Math.min(...c)), b = x(Math.max(...c)); s += `<rect x="${Math.min(a, b) - 8}" y="${y(f.cejilla - ini) + 4}" width="${Math.abs(a - b) + 16}" height="16" rx="8" fill="#1d1d1f"/>`; }
     f.t.forEach((q, i) => {
-      if (q < 1) s += `<text x="${x(i)}" y="17" font-size="14" text-anchor="middle" fill="#14302f">${q < 0 ? '×' : '○'}</text>`;
-      else s += `<circle cx="${x(i)}" cy="${y(q - ini) + 12}" r="8.4" fill="#14302f"/><text x="${x(i)}" y="${y(q - ini) + 16.5}" font-size="12" font-weight="700" text-anchor="middle" fill="#fff">${f.d[i] || ''}</text>`;
+      if (q < 1) s += `<text x="${x(i)}" y="17" font-size="14" text-anchor="middle" fill="#1d1d1f">${q < 0 ? '×' : '○'}</text>`;
+      else s += `<circle cx="${x(i)}" cy="${y(q - ini) + 12}" r="8.4" fill="#1d1d1f"/><text x="${x(i)}" y="${y(q - ini) + 16.5}" font-size="12" font-weight="700" text-anchor="middle" fill="#fff">${f.d[i] || ''}</text>`;
     });
     return `<svg class="diagrama ${mini ? 'mini' : ''}" viewBox="0 0 140 126" role="img" aria-label="Diagram of ${nom(n)}">${s}</svg>`;
   }
-  const bMic = () => Mic.activo ? '' : `<p class="suave">With the microphone on, the app listens and corrects you. The sound never leaves this computer. <button data-a="mic">Turn on microphone</button></p>`;
+  const bMic = () => Mic.activo ? '' : `<p class="pidemic"><span>Let the app listen and correct you. The sound never leaves this device.</span><button data-a="mic">Turn on microphone</button></p>`;
   const opciones = (l, v, f) => l.map(o => `<option value="${esc(o)}" ${String(o) === String(v) ? 'selected' : ''}>${esc(f ? f(o) : o)}</option>`).join('');
   const TODOS = ['', 'm', '7', 'm7', 'maj7', 'sus2', 'sus4', 'add9', 'dim'].flatMap(t => M.NOM.map((_, r) => M.nombre(r, t)));
 
@@ -61,7 +61,7 @@
     },
     cambio(a, b, o, fin) {
       let id = 0, n = 0, obj = a, t0 = 0, mano; const clave = [a, b].join('-');
-      o.innerHTML = `<p>One minute. Switch between the two chords as many times as you can, one strum each.</p><div class="ejercicio"><div class="objetivo">${esc(nom(a))}</div>${diagrama(a)}${diagrama(b)}<div><div class="cifra" data-n>0</div><p>changes <span class="suave" data-r></span></p><p class="oido" data-t></p><div class="fila"><button class="primario" data-ir>Start</button><button data-mano>Count a change</button></div><p class="suave">No microphone? Count with the space bar.</p></div></div>${bMic()}`;
+      o.innerHTML = `<p>One minute. Switch between the two chords as many times as you can, one strum each.</p><div class="marcador"><div class="objetivo">${esc(nom(a))}</div><div><div class="cifra" data-n>0</div><p>changes <span class="suave" data-r></span></p></div></div><div class="par">${[a, b].map(x => `<div><b>${esc(nom(x))}</b>${diagrama(x)}</div>`).join('')}</div><div><p class="oido" data-t></p><div class="fila"><button class="primario" data-ir>Start</button><button data-mano>Count a change</button></div></div>${bMic()}`;
       const rec = () => $('[data-r]', o).textContent = datos.cambios[clave] ? `(your best is ${datos.cambios[clave]})` : ''; rec(); Mastil.poner({ acorde: a });
       const suma = () => { if (!id) return; n++; obj = obj === a ? b : a; $('.objetivo', o).textContent = nom(obj); $('[data-n]', o).textContent = n; Mastil.poner({ acorde: obj }); };
       const parar = () => { clearInterval(id); id = 0; $('[data-ir]', o).textContent = 'Go again'; $('[data-t]', o).textContent = 'Time’s up.'; if (n > (datos.cambios[clave] || 0)) { datos.cambios[clave] = n; guardar(); rec(); } if (n) fin && fin(); };
@@ -73,7 +73,7 @@
     },
     rasgueo(pid, bpm, ac, o, fin) {
       let p = D.PATRONES.find(x => x.id === pid), pulso, vueltas = 0, marcas = [], golpes = [], son = true;
-      const fl = (c, i) => c === '-' ? '<svg viewBox="0 0 26 60"><path d="M9 30h8" stroke="#41605c" stroke-width="2"/></svg>' : `<svg viewBox="0 0 26 60" ${c === 'U' ? 'style="transform:rotate(180deg)"' : ''}><path d="M13 3V50M4 40l9 13 9-13" fill="none" stroke="#14302f" stroke-width="${i % 2 ? 2.5 : 4}"/></svg>`;
+      const fl = (c, i) => c === '-' ? '<svg viewBox="0 0 26 60"><path d="M9 30h8" stroke="#707070" stroke-width="2"/></svg>' : `<svg viewBox="0 0 26 60" ${c === 'U' ? 'style="transform:rotate(180deg)"' : ''}><path d="M13 3V50M4 40l9 13 9-13" fill="none" stroke="#1d1d1f" stroke-width="${i % 2 ? 2.5 : 4}"/></svg>`;
       const pinta = () => { $('.patron', o).innerHTML = [...p.p].map((c, i) => `<div aria-label="${c === 'A' ? 'down' : c === 'U' ? 'up' : 'don’t play'}">${fl(c, i)}${i % 2 ? '&' : i / 2 + 1}<small></small></div>`).join(''); $('[data-nota]', o).textContent = p.nota; };
       o.innerHTML = `<div class="fila"><label>Pattern <select data-p>${D.PATRONES.map(x => `<option value="${x.id}" ${x.id === pid ? 'selected' : ''}>${x.n}</option>`).join('')}</select></label><label>Chord <select data-ac>${opciones(['Em', 'Am', 'G', 'C', 'D', 'A', 'E'], ac, nom)}</select></label><label>Speed <input type="range" min="40" max="160" value="${bpm}" data-bpm><output>${bpm}</output> bpm</label></div><p data-nota style="margin-top:1rem"></p><div class="patron"></div><p class="oido" aria-live="polite"></p><div class="fila"><button class="primario" data-ir>Start</button><label><input type="checkbox" checked data-son>Play along with me</label></div><p class="suave" style="margin-top:1rem">To check your timing with the microphone, wear headphones. That way the app hears you and not the metronome.</p>${bMic()}`;
       pinta(); Mastil.poner({ acorde: ac });
@@ -124,7 +124,7 @@
     escala(r, e, a, b, o, fin) {
       const ns = []; D.CUERDAS.forEach((m, c) => { for (let f = a; f <= b; f++) { const g = ((m + f - r) % 12 + 12) % 12; if (D.ESCALAS[e].includes(g)) ns.push({ c, f, m: m + f, r: g === 0, t: nom(M.NOM[(m + f) % 12]) }); } });
       ns.sort((x, y) => x.m - y.m); const uni = ns.filter((n, i) => !i || ns[i - 1].m !== n.m); let i = 0, veces = 0, listo = false, prueba = [];
-      o.innerHTML = `<p>Play the notes from low to high, one at a time. The red ones are the root.</p><div class="ejercicio"><div class="objetivo" style="min-width:4ch"></div><div><p class="oido" aria-live="polite"></p><p data-d></p><div class="fila"><button data-oir>Hear the scale</button><button data-sig>Next note</button></div></div></div>${bMic()}`;
+      o.innerHTML = `<p>Play the notes from low to high, one at a time. The blue ones are the root.</p><div class="ejercicio"><div class="objetivo" style="min-width:4ch"></div><div><p class="oido" aria-live="polite"></p><p data-d></p><div class="fila"><button data-oir>Hear the scale</button><button data-sig>Next note</button></div></div></div>${bMic()}`;
       const ver = () => { const n = uni[i]; $('.objetivo', o).textContent = n.t; $('[data-d]', o).textContent = `String ${6 - n.c}, ${n.f ? 'fret ' + n.f : 'open'}. Note ${i + 1} of ${uni.length}.`; Mastil.poner({ notas: ns.map(x => ({ ...x, t: x === n ? '●' : x.t })) }); };
       const sig = () => { veces = 0; if (++i >= uni.length) { i = 0; if (!listo) { listo = true; fin && fin(); } $('.oido', o).className = 'oido si'; $('.oido', o).textContent = 'Scale complete.'; } ver(); }; ver();
       let mudo = 0; $('[data-sig]', o).onclick = sig;
@@ -134,7 +134,7 @@
     },
     afinar(o, fin) {
       let fija = null, hist = [], ok = new Set();
-      o.innerHTML = `<svg class="dial" viewBox="0 0 560 250" role="img" aria-label="Tuning meter"><path d="M60 215A250 250 0 0 1 500 215" fill="none" stroke="#14302f" stroke-width="3"/>${[-50, -25, 0, 25, 50].map(c => { const a = c / 50 * 0.95, x = 280 + 250 * Math.sin(a), y = 334 - 250 * Math.cos(a); return `<path d="M${x} ${y}L${280 + 225 * Math.sin(a)} ${334 - 225 * Math.cos(a)}" stroke="#14302f" stroke-width="${c ? 2 : 6}"/>`; }).join('')}<path data-aguja d="M280 334V100" stroke="#b81f2a" stroke-width="5" opacity=".2"/><rect x="190" y="150" width="180" height="100" fill="#b9d8cc"/><text class="nota" x="280" y="222" text-anchor="middle" fill="#14302f">–</text></svg><p class="oido" aria-live="polite">Play a string.</p><div class="fila cuerdas">${D.CUERDAS.map((m, i) => `<button data-c="${m}" aria-label="String ${6 - i}">${6 - i} ${esc(nom(M.NOM[m % 12]))}</button>`).join('')}</div><p class="suave" style="margin-top:1rem">Click a string to hear its note and lock onto it. Click again to go back to automatic detection.</p>${bMic()}${fin ? '<button data-hecho>It’s in tune</button>' : ''}`;
+      o.innerHTML = `<svg class="dial" viewBox="0 0 560 250" role="img" aria-label="Tuning meter"><path d="M60 215A250 250 0 0 1 500 215" fill="none" stroke="#1d1d1f" stroke-width="3"/>${[-50, -25, 0, 25, 50].map(c => { const a = c / 50 * 0.95, x = 280 + 250 * Math.sin(a), y = 334 - 250 * Math.cos(a); return `<path d="M${x} ${y}L${280 + 225 * Math.sin(a)} ${334 - 225 * Math.cos(a)}" stroke="#1d1d1f" stroke-width="${c ? 2 : 6}"/>`; }).join('')}<path data-aguja d="M280 334V100" stroke="#0071e3" stroke-width="5" opacity=".2"/><rect x="190" y="150" width="180" height="100" fill="#fff"/><text class="nota" x="280" y="222" text-anchor="middle" fill="#1d1d1f">–</text></svg><p class="oido" aria-live="polite">Play a string.</p><div class="fila cuerdas">${D.CUERDAS.map((m, i) => `<button data-c="${m}" aria-label="String ${6 - i}">${6 - i} ${esc(nom(M.NOM[m % 12]))}</button>`).join('')}</div><p class="suave" style="margin-top:1rem">Tap a string to hear it and lock onto it. Tap again to go back to automatic.</p>${bMic()}${fin ? '<button data-hecho>It’s in tune</button>' : ''}`;
       Mastil.poner({ notas: D.CUERDAS.map((m, c) => ({ c, f: 0, t: nom(M.NOM[m % 12]) })) }); let mudo = 0;
       $$('[data-c]', o).forEach(b => b.onclick = () => { const m = +b.dataset.c; fija = fija === m ? null : m; $$('[data-c]', o).forEach(x => x.setAttribute('aria-pressed', +x.dataset.c === fija)); if (fija) { S.nota(m, 0, 0.6); Mastil.vibrar(D.CUERDAS.indexOf(m)); mudo = performance.now() + 2600; } });
       if (fin) $('[data-hecho]', o).onclick = fin;
@@ -142,7 +142,7 @@
         if (e.ahora < mudo || e.nivel < 0.004) return; const h = Mic.altura(); if (!h) return; const v = h.midi + h.cents / 100; hist.push(v); if (hist.length > 7) hist.shift(); const x = [...hist].sort((a, b) => a - b)[hist.length >> 1];
         const obj = fija || D.CUERDAS.reduce((a, b) => Math.abs(b - x) < Math.abs(a - x) ? b : a), c = Math.round((x - obj) * 100), g = Math.max(-55, Math.min(55, c)) / 50 * 0.95 * 57.3;
         const ag = $('[data-aguja]', o); ag.setAttribute('transform', `rotate(${g} 280 334)`); ag.setAttribute('opacity', 1); $('.nota', o).textContent = nom(M.NOM[obj % 12]);
-        const q = $('.oido', o), bien = Math.abs(c) <= 5; ag.setAttribute('stroke', bien ? '#14694f' : '#b81f2a'); q.className = 'oido ' + (bien ? 'si' : 'no');
+        const q = $('.oido', o), bien = Math.abs(c) <= 5; ag.setAttribute('stroke', bien ? '#14694f' : '#0071e3'); q.className = 'oido ' + (bien ? 'si' : 'no');
         q.textContent = bien ? 'In tune' : (c < 0 ? 'Too low: tighten' : 'Too high: loosen') + ` string ${6 - D.CUERDAS.indexOf(obj)} (${c > 0 ? '+' : ''}${c} cents)`;
         if (bien && hist.length === 7) { ok.add(obj); $(`[data-c="${obj}"]`, o).style.borderColor = 'var(--bien)'; if (ok.size === 6 && fin) fin(); }
       });
@@ -151,27 +151,31 @@
 
   /* ---------- Pantallas ---------- */
   const lecciones = D.UNIDADES.flatMap(u => u.l), P = {};
+  const EJER = { acorde: ['One chord', 'Hold a chord and check it sounds clean'], cambio: ['Chord changes', 'How many can you do in a minute?'], rasgueo: ['Strumming', 'Patterns with a metronome'], progresion: ['Progressions', 'Four chords in time'], escala: ['Scales', 'Play notes one by one'] };
+  const pesta = k => `<div class="seg" role="group" aria-label="Learn"><a href="#lecciones" ${k ? '' : 'aria-current="page"'}>Lessons</a><a href="#practica" ${k ? 'aria-current="page"' : ''}>Practice</a></div>`;
   P.hoy = function () {
-    const sig = lecciones.find(l => !datos.hechas[l.id]), min = Math.floor((datos.dias[dia()] || 0) / 60), r = racha();
-    Mastil.poner({ acorde: 'G' });
-    const alta = `<h1>Strum the neck above</h1><p>Drag the mouse across the strings. That’s what ${esc(nom('G'))} sounds like. In a few days you’ll play it on your guitar.</p><h2>Have you played before?</h2><div class="fila"><button data-nivel="0">Never</button><button data-nivel="1">I know a few chords</button><button data-nivel="2">I can play songs</button></div>`;
-    vista.innerHTML = `<div class="dos"><div>${datos.nivel == null ? alta : `<h1>${sig ? esc(sig.t) : 'You’ve finished every lesson'}</h1><p>${sig ? (Object.keys(datos.hechas).length ? 'This is your next lesson.' : 'Start here. It takes a few minutes.') : 'Keep going with your songs and raise the speed in Practice.'}</p><div class="fila"><a class="boton primario" href="${sig ? '#leccion/' + sig.id : '#canciones'}">${sig ? 'Open lesson' : 'Go to songs'}</a></div>`}
-      <h2>Warm-up</h2><ul class="lista"><li><a href="#afinador"><strong>Tune your guitar</strong><span class="suave">1 min</span></a></li><li><a href="#practica/cambio"><strong>Switch between two chords</strong><span class="suave">1 min</span></a></li><li><a href="#practica/rasgueo"><strong>Strum with a metronome</strong><span class="suave">3 min</span></a></li><li><a href="#canciones"><strong>Get the chords of a song</strong><span class="suave">MP3, WAV, M4A or a tab</span></a></li></ul></div>
-      <aside class="golpeador"><h2>Today</h2><div class="cifra">${min} min</div><p>of your ${datos.meta} min goal</p><progress max="${datos.meta}" value="${min}" aria-label="Minutes today"></progress><p style="margin-top:1rem">${r ? `${r}-day practice streak.` : 'Practice for one minute to start a streak.'}</p><p>${Object.keys(datos.hechas).length} of ${lecciones.length} lessons done.</p><label>Daily goal <select data-meta>${opciones([5, 10, 15, 20, 30, 45], datos.meta, m => m + ' min')}</select></label></aside></div>`;
-    $$('[data-nivel]').forEach(b => b.onclick = () => { datos.nivel = +b.dataset.nivel; const n = [0, 4, 9][datos.nivel]; lecciones.slice(0, n).forEach(l => datos.hechas[l.id] = datos.hechas[l.id] || 'saltada'); guardar(); P.hoy(); });
-    $('[data-meta]').onchange = e => { datos.meta = +e.target.value; guardar(); P.hoy(); };
+    const sig = lecciones.find(l => !datos.hechas[l.id]), min = Math.floor((datos.dias[dia()] || 0) / 60), r = racha(), n = Object.keys(datos.hechas).length;
+    if (datos.nivel == null) {
+      Mastil.poner({ acorde: 'G' });
+      vista.innerHTML = `<h1 class="grande">Slide your finger across the strings</h1><p>That’s ${esc(nom('G'))}. In a few days you’ll play it on your own guitar.</p><h2>Have you played before?</h2><ul class="lista"><li><button class="renglon" data-nivel="0"><strong>Never</strong></button></li><li><button class="renglon" data-nivel="1"><strong>I know a few chords</strong></button></li><li><button class="renglon" data-nivel="2"><strong>I can play songs</strong></button></li></ul>`;
+      $$('[data-nivel]').forEach(b => b.onclick = () => { datos.nivel = +b.dataset.nivel; lecciones.slice(0, [0, 4, 9][datos.nivel]).forEach(l => datos.hechas[l.id] = datos.hechas[l.id] || 'saltada'); guardar(); dispatchEvent(new Event('hashchange')); }); return;
+    }
+    vista.innerHTML = `<h1>What do you want to play?</h1><div class="portada"></div>
+      <div class="dos"><section><h2>${n ? 'Your next lesson' : 'Start here'}</h2><div class="tarjeta"><h3>${sig ? esc(sig.t) : 'You’ve finished every lesson'}</h3><p class="suave">${sig ? `${sig.p.length} short steps` : 'Keep going with your songs.'}</p><progress max="${lecciones.length}" value="${n}" aria-label="Lessons done"></progress><p class="nota suave">${n} of ${lecciones.length} lessons done</p><a class="boton primario" href="${sig ? '#leccion/' + sig.id : '#canciones'}">${sig ? 'Open lesson' : 'Go to songs'}</a></div></section>
+      <section><h2>Today</h2><div class="tarjeta"><div class="cifra">${min}<small> of ${datos.meta} min</small></div><progress max="${datos.meta}" value="${min}" aria-label="Minutes today"></progress><p class="nota suave">${r ? `${r}-day practice streak` : 'Practice one minute to start a streak'}</p></div></section></div>
+      <h2>Warm up</h2><ul class="lista"><li><a href="#afinador"><strong>Tune your guitar</strong><span class="suave">1 min</span></a></li><li><a href="#practica/cambio"><strong>Switch between two chords</strong><span class="suave">1 min</span></a></li><li><a href="#practica/rasgueo"><strong>Strum with a metronome</strong><span class="suave">3 min</span></a></li></ul>`;
   };
   P.lecciones = function () {
-    Mastil.poner({ acorde: 'Em' });
-    vista.innerHTML = `<h1>Lessons</h1><p>They’re in order, but you can open any of them.</p>` + D.UNIDADES.map(u => `<h2>${esc(u.t)}</h2><ul class="lista" style="max-width:760px">${u.l.map(l => `<li class="${datos.hechas[l.id] ? 'hecha' : ''}"><a href="#leccion/${l.id}"><strong>${esc(l.t)}</strong><span class="suave">${l.p.length} steps</span></a></li>`).join('')}</ul>`).join('');
+    const sig = lecciones.find(l => !datos.hechas[l.id]);
+    vista.innerHTML = `<h1>Learn</h1>${pesta(0)}` + D.UNIDADES.map(u => `<h2>${esc(u.t)}</h2><ul class="lista">${u.l.map(l => `<li class="${datos.hechas[l.id] ? 'hecha' : l === sig ? 'toca' : ''}"><a href="#leccion/${l.id}"><i class="marca-ok" aria-hidden="true"></i><strong>${esc(l.t)}</strong><span class="suave">${datos.hechas[l.id] ? 'Done' : l === sig ? 'Next' : l.p.length + ' steps'}</span></a></li>`).join('')}</ul>`).join('');
   };
   P.leccion = function (id) {
     const l = lecciones.find(x => x.id === id); if (!l) return location.replace('#lecciones'); let i = 0, off;
     const paso = () => {
-      off && off(); off = null; const p = l.p[i], ult = i === l.p.length - 1;
-      vista.innerHTML = `<p><a href="#lecciones">Lessons</a></p><h1>${esc(l.t)}</h1><p class="suave">Step ${i + 1} of ${l.p.length}</p><div class="paso"></div><div class="pie">${i ? '<button data-at>Back</button>' : ''}<button data-sg class="${p.k === 'leer' ? 'primario' : ''}">${ult ? 'Finish lesson' : p.k === 'leer' ? 'Next' : 'Skip'}</button></div>`;
+      off && off(); off = null; scrollTo(0, 0); const p = l.p[i]; document.body.classList.toggle('con-mastil', p.k === 'acorde' || p.k === 'escala' || (p.k === 'leer' && l.id !== 'postura' && /\{/.test(p.x))); const ult = i === l.p.length - 1;
+      vista.innerHTML = `<h1>${esc(l.t)}</h1><div class="avance"><progress max="${l.p.length}" value="${i + 1}" aria-hidden="true"></progress><span class="suave">Step ${i + 1} of ${l.p.length}</span></div><div class="paso"></div><div class="pie">${i ? '<button data-at>Back</button>' : ''}<button data-sg class="${p.k === 'leer' ? 'primario' : ''}">${ult ? 'Finish lesson' : p.k === 'leer' ? 'Next' : 'Skip'}</button></div>`;
       const o = $('.paso'), sg = $('[data-sg]'), fin = () => { sg.className = 'primario'; if (!ult) sg.textContent = 'Next'; };
-      if (p.k === 'leer') { const as = [...p.x.matchAll(/\{([^}]+)\}/g)].map(m => m[1]); o.innerHTML = `<h2 style="margin-top:1rem">${esc(p.t)}</h2><p>${esc(p.x).replace(/\{([^}]+)\}/g, (_, a) => nom(a))}</p>`; if (as.length && l.id !== 'postura') { o.innerHTML += `<div class="fila">${[...new Set(as)].map(a => `<div><h3>${esc(nom(a))}</h3>${diagrama(a)}</div>`).join('')}</div>`; Mastil.poner({ acorde: as[0] }); } }
+      if (p.k === 'leer') { const as = [...p.x.matchAll(/\{([^}]+)\}/g)].map(m => m[1]); o.innerHTML = `<h2>${esc(p.t)}</h2><p>${esc(p.x).replace(/\{([^}]+)\}/g, (_, a) => nom(a))}</p>`; if (as.length && l.id !== 'postura') { o.innerHTML += `<div class="fila">${[...new Set(as)].map(a => `<div><h3>${esc(nom(a))}</h3>${diagrama(a)}</div>`).join('')}</div>`; Mastil.poner({ acorde: as[0] }); } }
       if (p.k === 'acorde') off = Ej.acorde(p.a, o, fin); if (p.k === 'cambio') off = Ej.cambio(p.a, p.b, o, fin);
       if (p.k === 'rasgueo') off = Ej.rasgueo(p.p, p.bpm, p.a, o, fin); if (p.k === 'progresion') off = Ej.progresion(p.a, p.bpm, o, fin);
       if (p.k === 'escala') off = Ej.escala(p.r, p.e, p.a, p.b, o, fin); if (p.k === 'afinar') off = Ej.afinar(o, fin);
@@ -183,8 +187,8 @@
     paso(); return () => off && off();
   };
   P.practica = function (cual) {
-    cual = cual || 'acorde'; const tabs = { acorde: 'One chord', cambio: 'Changes', rasgueo: 'Strumming', progresion: 'Progression', escala: 'Scales' }; let off;
-    vista.innerHTML = `<h1>Practice</h1><div class="fila">${Object.entries(tabs).map(([k, t]) => `<a class="boton" href="#practica/${k}" ${k === cual ? 'aria-current="page" style="background:var(--tinta);color:var(--golpeador)"' : ''}>${t}</a>`).join('')}</div><div class="fila ops" style="margin:1.5rem 0"></div><div class="paso"></div>`;
+    if (!EJER[cual]) { vista.innerHTML = `<h1>Learn</h1>${pesta(1)}<ul class="lista">${Object.entries(EJER).map(([k, [t, d]]) => `<li><a href="#practica/${k}"><span class="tit"><span><strong>${t}</strong><small>${d}</small></span></span></a></li>`).join('')}</ul>`; return; }
+    let off; vista.innerHTML = `<h1>${EJER[cual][0]}</h1><div class="fila ops"></div><div class="paso"></div>`;
     const o = $('.paso'), ops = $('.ops'), ir = f => { off && off(); off = f(); }; activo = true;
     const sel = (n, t, l, v, f) => `<label>${t} <select name="${n}">${opciones(l, v, f)}</select></label>`, v = n => $(`[name=${n}]`).value, cada = f => { $$('select', ops).forEach(s => s.onchange = f); f(); };
     if (cual === 'acorde') { ops.innerHTML = sel('a', 'Chord', TODOS, 'G', nom); cada(() => ir(() => Ej.acorde(v('a'), o))); }
@@ -198,15 +202,17 @@
     let r = 7; const pinta = () => {
       const l = Object.keys(M.TIPOS).map(t => M.nombre(r, t)); const N = { '': 'major', m: 'minor', 7: 'seventh', m7: 'minor seventh', maj7: 'major seventh', sus2: 'suspended second', sus4: 'suspended fourth', add9: 'added ninth', dim: 'diminished' };
       const orden = ['', 'm', '7', 'm7', 'maj7', 'sus2', 'sus4', 'add9', 'dim'];
-      vista.innerHTML = `<h1>Chords</h1><p>Click a chord to hear it and see it on the neck.</p><div class="fila">${M.NOM.map((n, i) => `<button data-r="${i}" aria-pressed="${i === r}">${esc(nom(n))}</button>`).join('')}</div><div class="rejilla" style="margin-top:1.6rem;grid-template-columns:repeat(auto-fill,minmax(170px,1fr))">${orden.map(t => { const n = M.nombre(r, t); return `<button data-ac="${n}"><span class="acorde">${esc(nom(n))}</span>${diagrama(n)}<span class="suave">${N[t]}</span></button>`; }).join('')}</div>`;
+      vista.innerHTML = `<h1>Chords</h1><p class="suave">Tap a chord to hear it and see it on the neck.</p><div class="raices">${M.NOM.map((n, i) => `<button data-r="${i}" aria-pressed="${i === r}">${esc(nom(n))}</button>`).join('')}</div><div class="rejilla">${orden.map(t => { const n = M.nombre(r, t); return `<button data-ac="${n}"><span class="acorde">${esc(nom(n))}</span>${diagrama(n)}<span class="suave">${N[t]}</span></button>`; }).join('')}</div>`;
       Mastil.poner({ acorde: l.includes(M.nombre(r, '')) ? M.nombre(r, '') : l[0] });
-      $$('[data-r]').forEach(b => b.onclick = () => { r = +b.dataset.r; pinta(); $(`[data-r="${r}"]`).focus(); }); $$('[data-ac]').forEach(b => b.onclick = () => { Mastil.poner({ acorde: b.dataset.ac }); S.rasguear(b.dataset.ac); });
+      $$('[data-r]').forEach(b => b.onclick = () => { r = +b.dataset.r; pinta(); const q = $(`[data-r="${r}"]`); q.focus({ preventScroll: true }); }); $$('[data-ac]').forEach(b => b.onclick = () => { $$('.elegido').forEach(x => x.classList.remove('elegido')); b.classList.add('elegido'); Mastil.poner({ acorde: b.dataset.ac }); S.rasguear(b.dataset.ac); });
+    const q = $(`[data-r="${r}"]`), z = q.parentElement; z.scrollLeft = q.offsetLeft - z.offsetLeft - z.clientWidth / 2 + 24;
     }; pinta();
   };
-  P.afinador = function () { vista.innerHTML = '<h1>Tuner</h1><div class="z"></div>'; activo = true; return Ej.afinar($('.z')); };
+  P.afinador = function () { vista.innerHTML = '<h1>Tuner</h1><div class="z tarjeta afina"></div>'; activo = true; return Ej.afinar($('.z')); };
   P.ajustes = function () {
     Mastil.poner({ acorde: 'C' });
-    vista.innerHTML = `<h1>Settings</h1><p><label><input type="checkbox" data-k="latino" ${datos.latino ? 'checked' : ''}>Name chords Do, Re, Mi instead of C, D, E</label></p><p><label><input type="checkbox" data-k="zurdo" ${datos.zurdo ? 'checked' : ''}>Left-handed neck and diagrams</label></p><h2>Your data</h2><p>Your progress and songs are stored only in this browser. If you clear its browsing data, they’re gone. A backup includes progress, chords and lyrics, but not audio files.</p><div class="fila"><button data-ex>Save backup</button><button data-im>Restore backup</button><input type="file" accept=".json" hidden></div>`;
+    vista.innerHTML = `<h1>Settings</h1><h2>Playing</h2><ul class="lista"><li><label class="sw"><span>Name chords Do, Re, Mi</span><input type="checkbox" role="switch" data-k="latino" ${datos.latino ? 'checked' : ''}></label></li><li><label class="sw"><span>Left-handed neck and diagrams</span><input type="checkbox" role="switch" data-k="zurdo" ${datos.zurdo ? 'checked' : ''}></label></li><li><label class="sw"><span>Daily goal</span><select data-meta>${opciones([5, 10, 15, 20, 30, 45], datos.meta, m => m + ' min')}</select></label></li></ul><h2>Your data</h2><ul class="lista"><li><button class="renglon azul" data-ex>Save backup</button></li><li><button class="renglon azul" data-im>Restore backup</button></li></ul><p class="pienota">Your progress and songs live only on this device. If you clear the browser’s data, they’re gone. A backup includes progress, chords and lyrics, but not audio files.</p><input type="file" accept=".json" hidden>`;
+    $('[data-meta]').onchange = e => { datos.meta = +e.target.value; guardar(); };
     $$('[data-k]').forEach(c => c.onchange = () => { datos[c.dataset.k] = c.checked; guardar(); Mastil.dibujar(); });
     $('[data-ex]').onclick = async () => { const cs = (await Biblio.todas()).map(c => ({ ...c, audio: undefined })); const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify({ datos, canciones: cs })], { type: 'application/json' })); a.download = 'six-strings-backup.json'; a.click(); };
     $('[data-im]').onclick = () => $('input[type=file]').click();
@@ -218,14 +224,16 @@
     Mastil.poner({ acorde: 'D' }); let mias = []; try { mias = await Biblio.todas(); } catch (e) { avisar('This browser doesn’t allow saving songs.'); }
     if (location.hash.slice(1) !== 'canciones') return;
     mias.sort((a, b) => b.fecha - a.fecha);
-    vista.innerHTML = `<h1>Songs</h1><div class="dos"><div class="suelta"><h2 style="margin-top:0">Get the chords of a song</h2><p>Drop an audio file here or choose one. It’s analyzed on this computer.</p><div class="fila"><button class="primario" data-ab>Choose file</button><button data-pest>Listen to a tab</button><button data-esc>Write lyrics and chords</button></div><input type="file" accept="audio/*,.mp3,.wav,.m4a,.ogg,.flac" hidden><div data-prog style="margin-top:1rem" aria-live="polite"></div></div>
-      <div><h3>For YouTube videos</h3><p>Open the video in another Chrome or Edge tab. Click “Listen to a tab”, pick it and turn on tab audio sharing. The chords appear as it plays.</p></div></div>
-      ${mias.length ? `<h2>Your songs</h2><ul class="lista">${mias.map(c => `<li><a href="#cancion/${esc(c.id)}"><strong>${esc(c.t)}</strong><span class="suave">${c.segs ? esc([...new Set(c.segs.map(s => s.n))].filter(n => n !== 'N').slice(0, 5).map(nom).join('  ')) : 'Lyrics and chords'}</span></a><button data-bo="${esc(c.id)}" aria-label="Delete ${esc(c.t)}">Delete</button></li>`).join('')}</ul>` : ''}
-      <h2>Good first songs</h2><p>Traditional songs with simplified chords.</p><ul class="lista">${D.CANCIONES.map(c => `<li><a href="#cancion/${c.id}"><strong>${esc(c.t)}</strong><span class="suave">${[...new Set(tokens(c).filter(t => t.n).map(t => t.n))].map(nom).join('  ')}</span></a></li>`).join('')}</ul>`;
+    const pest = !!(navigator.mediaDevices && navigator.mediaDevices.getDisplayMedia), acs = l => esc([...new Set(l)].filter(n => n !== 'N').slice(0, 5).map(nom).join('  '));
+    vista.innerHTML = `<h1>Songs</h1><div class="portada"></div>
+      ${mias.length ? `<div class="tith"><h2>Your songs</h2><button class="enlace" data-edl aria-pressed="false">Edit</button></div><ul class="lista mias">${mias.map(c => `<li><a href="#cancion/${esc(c.id)}"><span class="tit">${c.img ? `<img src="${esc(c.img)}" alt="" width="48" height="48">` : ''}<span><strong>${esc(c.t)}</strong><small>${c.ar ? esc(c.ar) : c.segs ? acs(c.segs.map(s => s.n)) : 'Lyrics and chords'}</small></span></span></a><button class="borra" data-bo="${esc(c.id)}" aria-label="Delete ${esc(c.t)}">Delete</button></li>`).join('')}</ul>` : ''}
+      <h2>Good first songs</h2><ul class="lista">${D.CANCIONES.map(c => `<li><a href="#cancion/${c.id}"><span class="tit"><span><strong>${esc(c.t)}</strong><small>${acs(tokens(c).filter(t => t.n).map(t => t.n))}</small></span></span></a></li>`).join('')}</ul>
+      <h2>Add your own</h2><div class="suelta"><ul class="lista"><li><button class="renglon azul" data-ab>Choose an audio file</button></li>${pest ? '<li><button class="renglon azul" data-pest>Listen to a browser tab</button></li>' : ''}<li><button class="renglon azul" data-esc>Write lyrics and chords</button></li></ul><input type="file" accept="audio/*,.mp3,.wav,.m4a,.ogg,.flac" hidden><div data-prog aria-live="polite"></div></div><p class="pienota">The app finds the chords of an audio file on this device.${pest ? ' For a YouTube video, listen to its tab and turn on tab audio sharing.' : ''}</p>`;
+    const el = $('[data-edl]'); if (el) el.onclick = () => { const v = $('.mias').classList.toggle('editando-l'); el.textContent = v ? 'Done' : 'Edit'; el.setAttribute('aria-pressed', v); };
     const f = $('input[type=file]'), z = $('.suelta'); $('[data-ab]').onclick = () => f.click(); f.onchange = () => f.files[0] && analizar(f.files[0]);
     z.ondragover = e => { e.preventDefault(); z.classList.add('encima'); }; z.ondragleave = () => z.classList.remove('encima'); z.ondrop = e => { e.preventDefault(); z.classList.remove('encima'); e.dataTransfer.files[0] && analizar(e.dataTransfer.files[0]); };
-    $('[data-pest]').onclick = escucharPestana; $('[data-esc]').onclick = () => location.hash = '#escribir';
-    $$('[data-bo]').forEach(b => b.onclick = async () => { if (b.dataset.seguro) { await Biblio.borrar(b.dataset.bo); P.canciones(); } else { b.dataset.seguro = 1; b.textContent = 'Delete for good?'; b.classList.add('primario'); } });
+    const pe = $('[data-pest]'); if (pe) pe.onclick = escucharPestana; $('[data-esc]').onclick = () => location.hash = '#escribir';
+    $$('[data-bo]').forEach(b => b.onclick = async () => { if (b.dataset.seguro) { await Biblio.borrar(b.dataset.bo); P.canciones(); } else { b.dataset.seguro = 1; b.textContent = 'Delete for good?'; } });
   };
   async function analizar(arch) {
     const p = $('[data-prog]'), aqui = location.hash; p.innerHTML = '<p>Reading the audio…</p>';
@@ -268,13 +276,13 @@
 
   P.cancion = async function (id) {
     const t = D.CANCIONES.find(c => c.id === id);
-    if (t) { vista.innerHTML = `<p><a href="#canciones">Songs</a></p><h1>${esc(t.t)}</h1><p class="suave">${esc(t.a)}</p><div class="z"></div>`; return textoCancion(t, $('.z')); }
+    if (t) { vista.innerHTML = `<h1>${esc(t.t)}</h1><p class="suave">${esc(t.a)}</p><div class="z"></div>`; return textoCancion(t, $('.z')); }
     const c = await Biblio.una(id); if (!c) { location.replace('#canciones'); return; }
-    if (c.x != null) { vista.innerHTML = `<p><a href="#canciones">Songs</a></p><h1>${esc(c.t)}</h1><p><a href="#escribir/${esc(c.id)}">Edit lyrics and chords</a></p><div class="z"></div>`; return textoCancion(c, $('.z')); }
+    if (c.x != null) { vista.innerHTML = `<h1>${esc(c.t)}</h1><p><a href="#escribir/${esc(c.id)}">Edit lyrics and chords</a></p><div class="z"></div>`; return textoCancion(c, $('.z')); }
     if (c.lineas) return App.verHoja(c);
     let url, au; if (c.audio) { url = URL.createObjectURL(c.audio); au = new Audio(url); au.preservesPitch = true; } else au = reloj(c.dur);
     let A = null, B = null, editar = false, sel = -1, act = -2, vivo = true;
-    vista.innerHTML = `<p><a href="#canciones">Songs</a></p><h1 contenteditable="plaintext-only" spellcheck="false" aria-label="Title, editable">${esc(c.t)}</h1><p class="suave">Key of ${esc(nom(c.tono))}${c.bpm ? `, about ${c.bpm} bpm` : ''}. The chords are an estimate, so fix any that sound wrong.${c.audio ? '' : ' No audio is saved: press play here and in the video at the same time.'}</p><p><button class="primario" data-letra>Find lyrics and line up the chords</button></p><div class="cancion"><div>
+    vista.innerHTML = `<h1 contenteditable="plaintext-only" spellcheck="false" aria-label="Title, editable">${esc(c.t)}</h1><p class="suave">Key of ${esc(nom(c.tono))}${c.bpm ? `, about ${c.bpm} bpm` : ''}. The chords are an estimate, so fix any that sound wrong.${c.audio ? '' : ' No audio is saved: press play here and in the video at the same time.'}</p><p><button class="primario" data-letra>Find lyrics and line up the chords</button></p><div class="cancion"><div>
       <div class="controles"><input class="recorrido" type="range" min="0" max="${c.dur}" step="0.05" value="0" aria-label="Position"><div class="fila"><button class="primario" data-pl>Play</button><span data-tm>0:00 / ${mmss(c.dur)}</span><label>Speed <select data-ve>${opciones([0.5, 0.6, 0.7, 0.8, 0.9, 1, 1.1, 1.25], 1, v => Math.round(v * 100) + ' %')}</select></label><label>Capo <select data-ca>${opciones([0, 1, 2, 3, 4, 5, 6, 7], c.capo, v => v == 0 ? 'no capo' : 'fret ' + v)}</select></label></div><div class="fila"><button data-A>Loop from here</button><button data-B>To here</button><button data-X hidden>Clear loop</button><button data-ed aria-pressed="false">Fix chords</button></div></div>
       <div data-edi hidden class="fila" style="margin-bottom:1rem"></div><div class="tira"></div><h2>Lyrics</h2><textarea placeholder="Paste the lyrics here to keep them handy." aria-label="Lyrics">${esc(c.letra)}</textarea></div>
       <aside class="lateral"><div><div class="ahora">–</div><div data-dg></div></div><div><p class="suave" style="margin:1rem 0 .2rem">Next</p><h3 data-sn>–</h3><div data-sd></div></div></aside></div>`;
@@ -328,7 +336,7 @@
   }
   P.escribir = async function (id) {
     const c = id ? await Biblio.una(id) : null, d = c || { t: '', x: '', c: 4, bpm: 80 }; Mastil.poner({ acorde: 'G' });
-    vista.innerHTML = `<p><a href="#canciones">Songs</a></p><h1>${c ? 'Edit song' : 'Write a song'}</h1><p>Put each chord in square brackets right before the syllable where it changes: <b>A[G]mazing grace</b>. Each chord lasts one bar. For a different length, give the beats, like <b>[G:2]</b>.</p><form style="max-width:760px"><label class="col">Title<input name="t" required value="${esc(d.t)}"></label><label class="col">Lyrics and chords<textarea name="x" required>${esc(d.x)}</textarea></label><div class="fila"><label>Beats per bar <select name="c">${opciones([3, 4, 6], d.c)}</select></label><label>Speed <input name="bpm" type="number" min="40" max="160" value="${d.bpm}"></label></div><div class="pie"><button class="primario">Save song</button></div></form>`;
+    vista.innerHTML = `<h1>${c ? 'Edit song' : 'Write a song'}</h1><p class="suave">Put each chord in square brackets right before the syllable where it changes: <b>A[G]mazing grace</b>. Each chord lasts one bar. For a different length, give the beats, like <b>[G:2]</b>.</p><form class="tarjeta"><label class="col">Title<input name="t" required value="${esc(d.t)}"></label><label class="col">Lyrics and chords<textarea name="x" required>${esc(d.x)}</textarea></label><div class="fila"><label>Beats per bar <select name="c">${opciones([3, 4, 6], d.c)}</select></label><label>Speed <input name="bpm" type="number" min="40" max="160" value="${d.bpm}"></label></div><div class="pie"><button class="primario">Save song</button></div></form>`;
     $('form').onsubmit = async e => { e.preventDefault(); const q = new FormData(e.target), n = { id: c ? c.id : 'u' + Date.now(), t: q.get('t').trim(), x: q.get('x').replace(/\r/g, ''), c: +q.get('c'), bpm: +q.get('bpm') || 80, fecha: Date.now() }; await Biblio.guardar(n); location.hash = '#cancion/' + n.id; };
   };
 
@@ -336,9 +344,12 @@
   let limpiar, activo = false, turno = 0;
   async function ir() {
     const [r, a] = (location.hash.slice(1) || 'hoy').split('/').map(decodeURIComponent), mio = ++turno; limpiar && limpiar(); limpiar = null; cerrarPest && cerrarPest(); activo = false; practicando = () => activo;
-    const sec = { leccion: 'lecciones', cancion: 'canciones', escribir: 'canciones', buscar: 'canciones', pista: 'canciones' }[r] || r; document.body.dataset.sec = r; document.querySelectorAll('nav a').forEach(x => x.getAttribute('href') === '#' + sec ? x.setAttribute('aria-current', 'page') : x.removeAttribute('aria-current'));
+    const sec = { leccion: 'lecciones', cancion: 'canciones', escribir: 'canciones', buscar: 'canciones', pista: 'canciones', practica: 'lecciones' }[r] || r; document.body.dataset.sec = r; document.body.classList.toggle('con-mastil', r === 'acordes' || (r === 'practica' && (a === 'acorde' || a === 'escala')) || (datos.nivel == null && !P[r]) || (r === 'hoy' && datos.nivel == null)); const pa = { cancion: 'canciones', escribir: 'canciones', buscar: 'canciones', leccion: 'lecciones', ajustes: 'hoy', practica: a ? 'practica' : '' }[r], at = document.querySelector('.atras'); at.hidden = !pa; if (pa) { at.href = '#' + pa; at.lastElementChild.textContent = { canciones: 'Songs', lecciones: 'Learn', practica: 'Practice', hoy: 'Home' }[pa]; } document.body.classList.toggle('dentro', !!pa); document.querySelectorAll('nav a').forEach(x => x.getAttribute('href') === '#' + sec ? x.setAttribute('aria-current', 'page') : x.removeAttribute('aria-current'));
     const f = await (P[r] || P.hoy)(a); if (mio !== turno) { typeof f === 'function' && f(); return; } limpiar = f; scrollTo(0, 0);
   }
+  /* El título grande pasa a la barra al bajar, como en iOS. */
+  const barraT = document.querySelector('.titulo'), titular = () => { const h = vista.querySelector('h1'), tapa = !!h && (document.body.classList.contains('con-mastil') && !h.classList.contains('grande') || h.getBoundingClientRect().bottom < 60); barraT.textContent = h ? h.textContent : ''; barraT.classList.toggle('va', tapa); document.body.classList.toggle('bajo', scrollY > 6); };
+  addEventListener('scroll', titular, { passive: true }); new MutationObserver(titular).observe(vista, { childList: true });
   addEventListener('hashchange', () => { ir(); vista.focus({ preventScroll: true }); });
   document.addEventListener('click', e => { if (e.target.closest('[data-a=mic]')) Mic.activo ? Mic.apagar() : Mic.encender(); });
   document.addEventListener('mic', () => { if (Mic.activo) $$('[data-a=mic]').forEach(b => b.closest('p').remove()); });
