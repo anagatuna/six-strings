@@ -84,6 +84,22 @@
   ];
   /* Acordes que lleva cada canción (formas, con su capo). Solo cuáles son: cuándo caen lo oye la app. */
   D.CONOCIDAS = [
+    { t: "maggots for brains", a: "Olivia Rodrigo", bpm: 164, capo: 2, x: 'G Em C' },
+    { t: "my way", a: "Olivia Rodrigo", bpm: 144, capo: 5, x: 'E G Am Em C' },
+    { t: "begged", a: "Olivia Rodrigo", bpm: 93, capo: 1, x: 'G D C Cm' },
+    { t: "what's wrong with me", a: "Olivia Rodrigo", bpm: 126, capo: 4, x: 'D Bm Em A G F#m' },
+    { t: "Lavender Haze", a: "Taylor Swift", bpm: 97, capo: 3, x: 'C D Am' },
+    { t: "You're On Your Own, Kid", a: "Taylor Swift", bpm: 120, capo: 0, x: 'D F#m G Bm A' },
+    { t: "Glitch", a: "Taylor Swift", bpm: 141, capo: 2, x: 'G Em C D' },
+    { t: "Would've, Could've, Should've", a: "Taylor Swift", bpm: 79, capo: 0, x: 'Em G D C' },
+    { t: "Blank Space", a: "Taylor Swift", bpm: 96, capo: 5, x: 'Am G C Dm F' },
+    { t: "Style", a: "Taylor Swift", bpm: 95, capo: 0, x: 'Bm G Em F#m D' },
+    { t: "All You Had To Do Was Stay", a: "Taylor Swift", bpm: 97, capo: 3, x: 'G D F#m A Bm' },
+    { t: "I Wish You Would", a: "Taylor Swift", bpm: 118, capo: 5, x: 'Em G C D' },
+    { t: "How You Get The Girl", a: "Taylor Swift", bpm: 120, capo: 3, x: 'D A G' },
+    { t: "I Know Places", a: "Taylor Swift", bpm: 160, capo: 5, x: 'Em Am C G D' },
+    { t: "New Romantics", a: "Taylor Swift", bpm: 122, capo: 3, x: 'G Bm A Em D' },
+    { t: "Say Don't Go", a: "Taylor Swift", bpm: 110, capo: 2, x: 'D Bm G A' },
     { t: "Don't Smile", a: "Sabrina Carpenter", bpm: 90, capo: 1, x: 'G C Em Am Bm' },
     { t: "Couldn't Make It Any Harder", a: "Sabrina Carpenter", bpm: 130, capo: 1, x: 'G Bm Em C E7 Am D Fm Bb Eb Ab Abm' },
     { t: "Read your Mind", a: "Sabrina Carpenter", bpm: 120, capo: 1, x: 'Dm7 Cmaj7' },
