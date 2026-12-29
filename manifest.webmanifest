@@ -1,7 +1,7 @@
 {
  "name": "Six Strings",
  "short_name": "Six Strings",
- "start_url": "./index.html",
+ "start_url": "./",
  "scope": "./",
  "display": "standalone",
  "background_color": "#b9d8cc",

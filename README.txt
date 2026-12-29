@@ -2,7 +2,7 @@ SIX STRINGS
 
 ON THIS PC
 Double-click "Start on this PC.bat" and keep its window open while you play.
-The app opens at http://127.0.0.1:8765/index.html (Chrome or Edge). Python is required.
+The app opens at http://127.0.0.1:8765/ (Chrome or Edge). Python is required.
 Opening index.html directly also works, but without Spotify.
 
 ON YOUR PHONE

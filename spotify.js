@@ -6,7 +6,7 @@
   const ALC = 'user-read-playback-state user-read-currently-playing user-modify-playback-state';
   Sp.id = () => est.id || ''; Sp.conectado = () => !!est.refresh;
   Sp.posible = () => location.protocol === 'https:' || location.hostname === '127.0.0.1';
-  Sp.vuelta = () => location.origin + location.pathname;
+  Sp.vuelta = () => location.origin + location.pathname.replace(/index\.html$/, '');
   const b64 = b => btoa(String.fromCharCode(...new Uint8Array(b))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
   const azar = () => b64(crypto.getRandomValues(new Uint8Array(48)));
   Sp.entrar = async function (id) {
