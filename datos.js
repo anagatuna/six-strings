@@ -79,7 +79,7 @@
   /* Frases sueltas de los ejercicios. */
   D.FRASES = {
     acorde: 'Let’s build |', ahora: 'Now strum it three times.', bien: 'Good. Two more.', otra: 'One more.', logrado: 'Great, you’ve got it!', oigo: 'That sounded like |', revisa: '| Check your fingers.', zumba: 'That wasn’t clear. Play one string at a time, and find the one that buzzes.',
-    cambio: 'From |', a: '| to |', cuando: 'When you’re ready, press Start. You have one minute.', lista: 'Get ready on |', ya: '| Go!', mitad: 'Halfway.', diez: 'Ten seconds.', tiempo: 'Time’s up. Changes: |', mejor: '| That’s your best so far!',
+    cambio: 'From |', a: '| to |', cuando: 'When you’re ready, press Start. You have one minute.', lista: 'Start with |', ya: '| Go!', mitad: 'Halfway.', diez: 'Ten seconds.', tiempo: 'Time’s up. Changes: |', mejor: '| That’s your best so far!',
     patron: 'Watch the pattern.', entra: 'Press Start. You’ll hear four clicks, and then you come in.', cuatro: 'That’s four bars. Keep going, or press Stop.', firme: 'Very steady timing.', buen: 'Good timing.', despacio: 'Some strums are early or late. Slow down a little.',
     progresion: 'Four beats on each chord.', aviso: 'I’ll say each chord a little before you change. Press Start.', hecho: 'Done. Chords on time: |', fin: 'Done!',
     escala: 'One note at a time. Start here.', completa: 'Scale complete. Well done!', aire: 'open.',
