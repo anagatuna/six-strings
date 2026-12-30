@@ -43,34 +43,113 @@
     'Minor pentatonic': [0, 3, 5, 7, 10], 'Major pentatonic': [0, 2, 4, 7, 9], 'Blues': [0, 3, 5, 6, 7, 10], 'Major': [0, 2, 4, 5, 7, 9, 11], 'Natural minor': [0, 2, 3, 5, 7, 8, 10]
   };
 
-  const leer = (t, x) => ({ k: 'leer', t, x }), ac = a => ({ k: 'acorde', a }), cam = (a, b) => ({ k: 'cambio', a, b }), ras = (p, bpm, a) => ({ k: 'rasgueo', p, bpm, a }), pro = (a, bpm) => ({ k: 'progresion', a, bpm });
+  /* ---------- Explicaciones, para leer y para oír. {Em} es un acorde y [E] una nota ---------- */
+  const DEDO = ['', 'index finger', 'middle finger', 'ring finger', 'little finger'], CUAL = ['the thickest', 'the second thickest', 'the third thickest', 'the third thinnest', 'the second thinnest', 'the thinnest'];
+  const lista = l => l.length < 2 ? l.join('') : l.slice(0, -1).join(', ') + ' and ' + l[l.length - 1], cds = c => `string${c.length > 1 ? 's' : ''} ${lista(c.map(i => 6 - i))}`;
+  D.dedo = d => `${DEDO[d]} (${d})`; D.cual = i => CUAL[i];
+  /* Dedos de un acorde: { d: dedo, f: traste, c: cuerdas que pisa }, la cejilla primero y luego de grave a aguda. */
+  const dedos = f => { const g = {}; f.t.forEach((q, i) => { if (q > 0) (g[f.d[i]] = g[f.d[i]] || { d: f.d[i], f: q, c: [] }).c.push(i); }); return Object.values(g).sort((a, b) => (b.c.length > 1) - (a.c.length > 1) || a.c[0] - b.c[0]); };
+  const acostado = g => `strings ${6 - g.c[0]} to ${6 - g.c[g.c.length - 1]}`;
+  D.pasos = function (n) {
+    const f = D.forma(n); if (!f) return []; const o = [], de = q => f.t.map((v, i) => q(v) ? i : -1).filter(i => i >= 0), son = de(v => v >= 0), aire = de(v => v === 0), no = de(v => v < 0);
+    dedos(f).forEach(g => o.push(g.c.length > 1
+      ? { c: g.c, cej: true, t: `Lay your ${D.dedo(g.d)} flat across ${acostado(g)} at fret ${g.f}, like a bar.` }
+      : { c: g.c, t: `Put your ${D.dedo(g.d)} on string ${6 - g.c[0]}, ${CUAL[g.c[0]]}, at fret ${g.f}.` }));
+    if (aire.length) o.push({ c: aire, t: `Leave ${cds(aire)} open. No finger goes there, but ${aire.length > 1 ? 'they ring' : 'it rings'}.` });
+    if (no.length) o.push({ c: no, no: true, t: `Don’t play ${cds(no)}.` + (no.includes(5) ? ' Rest a finger lightly on string 1 so it stays quiet.' : '') });
+    o.push({ c: son, fin: true, t: `Strum down from string ${6 - son[0]} to string ${6 - son[son.length - 1]}.` }); return o;
+  };
+  /* Qué hace cada dedo para ir de un acorde a otro. */
+  D.movimiento = function (a, b) {
+    const A = {}, B = {}; dedos(D.forma(a)).forEach(g => A[g.d] = g); dedos(D.forma(b)).forEach(g => B[g.d] = g);
+    const donde = g => (g.c.length > 1 ? acostado(g) : 'string ' + (6 - g.c[0])) + `, fret ${g.f}`, quedan = [], van = [], fuera = [];
+    for (let d = 1; d < 5; d++) {
+      const x = A[d], y = B[d]; if (x && !y) fuera.push({ c: [], t: `Lift your ${D.dedo(d)}.` }); if (!y) continue; const p = { c: y.c, cej: y.c.length > 1 };
+      if (!x) van.push({ ...p, t: `Add your ${D.dedo(d)} on ${donde(y)}.` });
+      else if (x.f === y.f && String(x.c) === String(y.c)) quedan.push({ ...p, t: `Keep your ${D.dedo(d)} where it is, on ${donde(y)}.` });
+      else van.push({ ...p, t: `Move your ${D.dedo(d)} from ${donde(x)}, to ${donde(y)}.` });
+    }
+    const i = D.forma(b).t.findIndex(v => v >= 0); return [...quedan, ...fuera, ...van, { c: [], t: `Strum {${b}} starting at string ${6 - i}, ${CUAL[i]}.` }];
+  };
+  D.cuenta = p => [0, 2, 4, 6].map(i => `Beat ${i / 2 + 1}: ` + { 'A-': 'down', AU: 'down, then up', '-U': 'pass without touching the strings, then up', '--': 'don’t strum, let it ring' }[p.substr(i, 2)] + '.').join(' ');
+
+  /* leer(título, texto, pasos): cada paso es un texto, o [texto, { nota } o { ac }] para que suene un ejemplo. */
+  const leer = (t, x, d) => ({ k: 'leer', t, x, d: (d || []).map(q => Array.isArray(q) ? { t: q[0], ...q[1] } : { t: q }) }), ac = a => ({ k: 'acorde', a }), cam = (a, b) => ({ k: 'cambio', a, b }), ras = (p, bpm, a) => ({ k: 'rasgueo', p, bpm, a }), pro = (a, bpm) => ({ k: 'progresion', a, bpm });
   D.UNIDADES = [
     { t: 'First sounds', l: [
       { id: 'postura', t: 'Posture and tuning', p: [
-        leer('Sit comfortably', 'Rest the curve of the guitar on your thigh with the neck tilted slightly up. Keep your shoulders loose. The thumb of your fretting hand sits behind the neck, not over the top.'),
-        leer('The six strings', 'Count them from the thinnest. The 1st is the highest and the 6th is the lowest. From low to high they are {E} {A} {D} {G} {B} {E}. You can play them with the mouse on the neck above.'),
+        leer('Sit comfortably', 'Get settled before you play a single note. A relaxed body makes every chord easier.', [
+          'Sit on a chair without armrests, with both feet flat on the floor.',
+          'Rest the curve of the guitar on your thigh, with its back against your chest.',
+          'Tilt the neck slightly up, so your fretting hand isn’t lower than your elbow.',
+          'Rest the forearm of your strumming arm on top of the body, so your hand falls over the sound hole.',
+          'Put the thumb of your fretting hand behind the neck, not over the top, and curve your fingers over the strings.',
+          'Drop your shoulders. If anything feels tense, shake out your hands and start again.']),
+        leer('The six strings', 'Strings are numbered from the thinnest to the thickest. When you hold the guitar, string 6 is the one closest to your face and string 1 is the one closest to the floor. Listen to each one.', [
+          ['String 6, the thickest, is [E].', { nota: 0 }], ['String 5 is [A].', { nota: 1 }], ['String 4 is [D].', { nota: 2 }], ['String 3 is [G].', { nota: 3 }], ['String 2 is [B].', { nota: 4 }], ['String 1, the thinnest, is also [E], but much higher.', { nota: 5 }]]),
         { k: 'afinar' }] },
       { id: 'em', t: 'Your first chord', p: [
-        leer('How to read a chord diagram', 'Vertical lines are strings, with the 6th on the left. Horizontal lines are frets. The number tells you which finger to use: 1 index, 2 middle, 3 ring, 4 little. An empty circle is an open string, and × means don’t play it.'),
-        leer('Make it ring clean', 'Press with your fingertip, just behind the metal fret. If a string buzzes, move closer to the fret before you press harder.'),
+        leer('Fingers and frets', 'A chord is several strings ringing together. To explain one, I’ll always tell you a finger, a string and a fret.', [
+          'Your fretting hand has four numbered fingers. The index is 1, the middle is 2, the ring finger is 3 and the little finger is 4. The thumb stays behind the neck.',
+          'Frets are the spaces between the metal bars. Fret 1 is the space closest to the tuning pegs, and the numbers go up toward the body.',
+          'Strings count from 1, the thinnest, to 6, the thickest.',
+          'An open string is one you strum without pressing it.']),
+        leer('How to read a chord diagram', 'The drawing is the neck standing upright, with the pegs at the top.', [
+          'Vertical lines are strings. String 6, the thickest, is on the left, unless you use the left-handed view.',
+          'Horizontal lines are the metal bars between frets.',
+          'A black dot shows where to press, and its number is the finger to use.',
+          'A circle above a string means play it open. A × means don’t play it.']),
+        leer('Make it ring clean', 'Buzzing is normal at first. It nearly always comes from one of these things.', [
+          'Press with the very tip of your finger, not the soft pad.',
+          'Press right behind the metal bar, on the side of the pegs, but not on top of it.',
+          'Curve your fingers, so they don’t touch the string next door.',
+          'If a string still buzzes, move closer to the bar before you press harder.']),
         ac('Em')] },
       { id: 'am', t: 'Second chord and first change', p: [ac('Am'),
-        leer('Move your fingers together', 'From {Em} to {Am}, fingers 2 and 3 keep the same shape and move over one string. Lift them together and keep them close to the neck.'), cam('Em', 'Am')] },
+        leer('Move your fingers together', 'From {Em} to {Am}, two fingers keep the same shape and move over one string.', [
+          'Hold {Em}, with your middle finger on string 5 and your ring finger on string 4, both at fret 2.',
+          'Loosen both fingers at once and keep them close to the strings.',
+          'Move the pair over one string, toward the floor. The middle finger lands on string 4 and the ring finger on string 3, still at fret 2.',
+          'Now add your index finger on string 2, at fret 1. That’s {Am}.',
+          'Go back the same way: lift the index finger, then move the pair back.']), cam('Em', 'Am')] },
       { id: 'pulso', t: 'Keeping time', p: [
-        leer('Tap your foot', 'Tap the beat and count 1, 2, 3, 4 out loud. Slow and steady beats fast and jerky.'), ras('negras', 65, 'Em')] }] },
+        leer('Hold and strum', 'Most of the sound comes from a loose strumming hand.', [
+          'Hold the pick between your thumb and the side of your index finger, with only the tip showing. You can also use your thumb.',
+          'Swing from your wrist and forearm, as if you were shaking water off your hand.',
+          'Brush through all the strings in one move, from the thickest to the thinnest. That’s a down strum.']),
+        leer('Tap your foot', 'The beat is what holds a song together, so your body should feel it before your hands do.', [
+          'Tap your foot slowly and evenly.',
+          'Count out loud: 1, 2, 3, 4, and start again at 1.',
+          'Strum down each time your foot lands.',
+          'If you make a mistake, don’t stop. Come back in on the next 1. Slow and steady beats fast and jerky.']), ras('negras', 65, 'Em')] }] },
     { t: 'Open chords', l: [
-      { id: 'ead', t: 'Three major chords', p: [ac('E'), ac('A'), ac('D'), cam('A', 'D')] },
-      { id: 'gc', t: 'The two you’ll use most', p: [ac('G'), ac('C'), leer('The tricky change', 'From {G} to {C} almost every finger travels. Place your ring finger first, since it reaches furthest, and let the others follow.'), cam('G', 'C')] },
-      { id: 'fogata', t: 'The campfire strum', p: [leer('Your hand never stops', 'Your arm goes down on every beat and up in between, even when it misses the strings. The gaps in the pattern are moves through the air.'), ras('corcheas', 60, 'G'), ras('popular', 65, 'G')] },
-      { id: 'cuatro', t: 'Four chords in a row', p: [cam('G', 'D'), pro(['G', 'D', 'Em', 'C'], 60)] },
-      { id: 'cancion1', t: 'Your first song', p: [leer('Two chords are enough', '“La cucaracha” only uses {G} and {D}. Turn on “Wait for me” and the song moves on when you play the right chord.'), { k: 'cancion', id: 'cucaracha' }] }] },
+      { id: 'ead', t: 'Three major chords', p: [leer('Major and minor', 'Minor chords sound darker, and major chords sound brighter. Compare the two.', [['This is {Em}.', { ac: 'Em' }], ['This is {E}. Only one finger is different.', { ac: 'E' }]]), ac('E'), ac('A'), ac('D'), cam('A', 'D')] },
+      { id: 'gc', t: 'The two you’ll use most', p: [ac('G'), ac('C'), leer('The tricky change', 'From {G} to {C} almost every finger travels, so the order matters.', [
+        'Strum {G}, then loosen your hand without pulling it away from the neck.',
+        'Place your ring finger first, on string 5 at fret 3. It reaches furthest.',
+        'Then your middle finger, on string 4 at fret 2.',
+        'Last, your index finger, on string 2 at fret 1.',
+        'Repeat it slowly until all three land almost together. Speed comes later.']), cam('G', 'C')] },
+      { id: 'fogata', t: 'The campfire strum', p: [leer('Your hand never stops', 'Your arm works like a pendulum. It keeps moving even when it doesn’t touch the strings.', [
+        'Each beat has two halves. Count: 1 and, 2 and, 3 and, 4 and.',
+        'On each number your hand goes down. On each “and” it goes up.',
+        'On the way up, brush only the three or four thinnest strings.',
+        'When the pattern has a gap, your hand still moves, but it passes through the air.']), ras('corcheas', 60, 'G'), ras('popular', 65, 'G')] },
+      { id: 'cuatro', t: 'Four chords in a row', p: [cam('G', 'D'), leer('Think one chord ahead', 'In a progression, chords follow each other without a pause. This one is used in hundreds of songs.', [
+        'Each chord lasts four beats.', 'Use the last beat to start moving your fingers to the next chord.', 'Always land on beat 1, even if one finger is late. Fix it while the chord rings.']), pro(['G', 'D', 'Em', 'C'], 60)] },
+      { id: 'cancion1', t: 'Your first song', p: [leer('Two chords are enough', '“La cucaracha” only uses {G} and {D}.', [
+        'With “Wait for me” on, the song stops at each chord until you play it.', 'Turn on the microphone, so I can hear you.', 'I’ll say the next chord each time, so you can keep your eyes on your hands.']), { k: 'cancion', id: 'cucaracha' }] }] },
     { t: 'More colors', l: [
-      { id: 'menores', t: 'Minor chords', p: [ac('Dm'), pro(['Am', 'Dm', 'E', 'Am'], 60)] },
-      { id: 'septimas', t: 'Seventh chords', p: [leer('Tension that wants to resolve', 'A seventh chord sounds unfinished and pushes toward the next one. Try {E7}, then {A}.'), ac('E7'), ac('A7'), ac('D7'), cam('E7', 'A7')] },
-      { id: 'cejilla', t: 'Getting to barre chords', p: [leer('Start with the small version', '{Fmaj7} is {F} without the barre, and it works in many songs. Once it rings clean, move on to the full shape.'), ac('Fmaj7'), leer('The full barre', 'Roll your index finger onto its side, right up against the fret. The strength comes from your arm pulling back. It normally takes weeks, so practice in short bursts and stop if your wrist hurts.'), ac('F')] }] },
+      { id: 'menores', t: 'Minor chords', p: [ac('Dm'), leer('A sadder progression', 'You already know every chord in this one: {Am}, {Dm} and {E}.', [
+        '{Am} and {E} are the same shape on different strings. Move the whole shape over one string.', '{Dm} is the one that changes, so prepare it early.']), pro(['Am', 'Dm', 'E', 'Am'], 60)] },
+      { id: 'septimas', t: 'Seventh chords', p: [leer('Tension that wants to resolve', 'A seventh chord sounds unfinished and pushes toward the next one. Listen to it.', [['First, {E7}. It sounds like a question.', { ac: 'E7' }], ['Now {A}. That’s the answer.', { ac: 'A' }]]), ac('E7'), ac('A7'), ac('D7'), cam('E7', 'A7')] },
+      { id: 'cejilla', t: 'Getting to barre chords', p: [leer('Start with the small version', '{Fmaj7} is an easier relative of {F}, without the barre, and it works in many songs. Once it rings clean, move on to the full shape.'), ac('Fmaj7'), leer('The full barre', 'In a barre chord, your index finger presses several strings at once. It normally takes weeks, so practice in short bursts.', [
+        'Lay your index finger straight across all the strings, right up against the metal bar.', 'Roll it slightly onto its side, where the bone is harder.', 'Put your thumb behind the neck, about level with your index finger.', 'Pull back gently with your arm instead of squeezing with your thumb.', 'Play one string at a time to find the ones that don’t ring.', 'Stop if your wrist hurts.']), ac('F')] }] },
     { t: 'Playing melodies', l: [
-      { id: 'penta', t: 'The pentatonic scale', p: [leer('Five notes', 'Most rock and blues solos start from this scale. Use one finger per fret: index on 5, ring on 7 and little finger on 8.'), { k: 'escala', r: 9, e: 'Minor pentatonic', a: 5, b: 8 }] },
-      { id: 'capo', t: 'Using a capo', p: [leer('Change the key, keep the shapes', 'A capo raises every string at once. With a capo on fret 2, the {G} shape sounds like {A}.'), leer('When to use it', 'It lets you play songs full of barre chords with open shapes. When you analyze a song, the app suggests the capo position that gives you the most open chords.')] }] }
+      { id: 'penta', t: 'The pentatonic scale', p: [leer('Five notes', 'A scale is a group of notes played one after another. Most rock and blues solos start from this one.', [
+        'Move your hand up the neck, so your index finger is over fret 5.', 'Use one finger per fret: index on 5, middle on 6, ring on 7 and little finger on 8.', 'Play two notes on each string, starting with string 6, the thickest.', 'Keep each finger down until the next note sounds, so there’s no gap.', 'I’ll tell you the string, the fret and the finger for each note.']), { k: 'escala', r: 9, e: 'Minor pentatonic', a: 5, b: 8 }] },
+      { id: 'capo', t: 'Using a capo', p: [leer('Change the key, keep the shapes', 'A capo is a clamp that presses all the strings at once, so everything sounds higher. With a capo on fret 2, the {G} shape sounds like {A}.', [
+        'Place it right behind the metal bar of the fret you want, not on top of it.', 'Make sure it presses all six strings evenly.', 'Play the strings one by one. If one buzzes, move the capo closer to the bar.', 'From there, count frets as if the capo were the start of the neck.']), leer('When to use it', 'It lets you play songs full of barre chords with open shapes. When you analyze a song, the app suggests the capo position that gives you the most open chords.')] }] }
   ];
 
   /* [Acorde] = un compás; [Acorde:n] = n tiempos. Armonías simplificadas. */

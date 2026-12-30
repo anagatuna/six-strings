@@ -45,6 +45,9 @@
   S.serie = function (fn, dur) { if (S.soloUno()) uno(lote(() => fn(0.05)), dur + 2.6); else fn(S.ctx().currentTime + 0.05); };
   /* Deja libre el sonido del iPhone para que vuelva a sonar Spotify. */
   S.soltar = function () { dueno = null; [rep, ...varios].forEach(a => { if (a && a.dataset.u) { a.pause(); a.removeAttribute('src'); a.load(); URL.revokeObjectURL(a.dataset.u); delete a.dataset.u; } }); };
+  /* En iPhone, un <audio> solo suena sin toque si ya sonó una vez con uno. Se llama dentro de un toque. */
+  let libre = false;
+  S.desbloquear = function () { if (libre || !S.soloUno()) return; libre = true; for (let i = 0; i < 6; i++) { varios[i] = varios[i] || new Audio(); toca(varios[i], mezcla([], 0.05), true); } rep = S.el = rep || new Audio(); if (!rep.dataset.u) toca(rep, mezcla([], 0.05), true); };
   /* Antes de escuchar: un motor nuevo, por si el anterior se quedó parado al salir de la app. */
   S.grabar = function () { if (S.soloUno() && !Mic.activo && ctx) { ctx.close().catch(() => { }); ctx = null; for (const k in cache) delete cache[k]; } };
   S.nota = function (midi, cuando, vol) {
@@ -116,7 +119,7 @@
   Mic.escuchar = function (fn) { subs.add(fn); return () => subs.delete(fn); };
   function bucle() {
     if (!Mic.activo) return;
-    if (subs.size) {
+    if (subs.size && !Voz.ocupada()) { // la app no debe oír su propia voz
       an.getFloatTimeDomainData(tiempo); let e = 0; const n = 1024; for (let i = tiempo.length - n; i < tiempo.length; i++) e += tiempo[i] ** 2;
       const nivel = Math.sqrt(e / n), ahora = performance.now();
       const golpe = nivel > 0.008 && nivel > base * 1.7 && ahora - ultimo > 110; if (golpe) ultimo = ahora;
@@ -150,7 +153,7 @@
     };
     if (estado.acorde) {
       const f = D.forma(estado.acorde);
-      if (f) f.t.forEach((q, i) => q < 0 ? el('text', { x: X(21), y: Y(i) + 6, 'text-anchor': 'middle', 'font-size': 18, fill: '#fff' }, '×') : punto(i, q, q ? f.d[i] || '' : '○'));
+      if (f) f.t.forEach((q, i) => q < 0 ? el('text', { x: X(21), y: Y(i) + 6, 'text-anchor': 'middle', 'font-size': 18, fill: '#fff' }, '×') : punto(i, q, q ? f.d[i] || '' : '○', (estado.foco || []).includes(i)));
     }
     (estado.notas || []).forEach(n => punto(n.c, n.f, n.t, n.r));
     el('text', { x: X(cuerpo + (W - cuerpo) / 2), y: H / 2 + 6, 'text-anchor': 'middle', 'font-size': W < 700 ? 15 : 19, 'font-weight': 700, fill: '#fff', stroke: '#1d1d1f', 'stroke-width': 5, 'paint-order': 'stroke', 'pointer-events': 'none' }, estado.acorde ? 'Strum ' + App.nom(estado.acorde) : 'Strum here');
