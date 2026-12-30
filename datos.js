@@ -84,6 +84,19 @@
   ];
   /* Acordes que lleva cada canción (formas, con su capo). Solo cuáles son: cuándo caen lo oye la app. */
   D.CONOCIDAS = [
+    { t: "Don't Worry I'll Make You Worry", a: "Sabrina Carpenter", bpm: 90, capo: 6, x: 'G C Am Em D' },
+    { t: "Go Go Juice", a: "Sabrina Carpenter", bpm: 132, capo: 3, x: 'Em C Bm Am G D' },
+    { t: "Goodbye", a: "Sabrina Carpenter", bpm: 120, capo: 2, x: 'Em G D Am C Bm' },
+    { t: "I Almost Do", a: "Taylor Swift", bpm: 146, capo: 2, x: 'G D A Bm' },
+    { t: "I Knew You Were Trouble.", a: "Taylor Swift", bpm: 77, capo: 4, x: 'D A G Bm' },
+    { t: "Never Getting Laid", a: "Sabrina Carpenter", bpm: 92, capo: 0, x: 'D F C E Am F#m A Bm' },
+    { t: "Nobody's Son", a: "Sabrina Carpenter", bpm: 87, capo: 0, x: 'D Bm G A' },
+    { t: "Red", a: "Taylor Swift", bpm: 125, capo: 2, x: 'G Bm A D' },
+    { t: "State Of Grace", a: "Taylor Swift", bpm: 130, capo: 0, x: 'E A F#m' },
+    { t: "Stay Stay Stay", a: "Taylor Swift", bpm: 100, capo: 5, x: 'G C Em D' },
+    { t: "Such A Funny Way", a: "Sabrina Carpenter", bpm: 116, capo: 0, x: 'D G A Bm F#m Em' },
+    { t: "We Are Never Ever Getting Back Together", a: "Taylor Swift", bpm: 86, capo: 0, x: 'C G D Em Am' },
+    { t: "When Did You Get Hot?", a: "Sabrina Carpenter", bpm: 89, capo: 3, x: 'Em A Bm G Am' },
     { t: "Is It Over Now?", a: "Taylor Swift", bpm: 100, capo: 5, x: 'G C Em' },
     { t: "Mine", a: "Taylor Swift", bpm: 121, capo: 0, x: 'C Am G D Em' },
     { t: "Mean", a: "Taylor Swift", bpm: 164, capo: 2, x: 'D A G Bm' },
@@ -139,8 +152,8 @@
     { t: "Dumb & Poetic", a: 'Sabrina Carpenter', bpm: 78, capo: 0, x: 'C F G Am' },
     { t: "Lie to Girls", a: 'Sabrina Carpenter', bpm: 121, capo: 3, x: 'A Em D Dm Bm F#m E' },
     { t: "Busy Woman", a: 'Sabrina Carpenter', bpm: 117, capo: 0, x: 'Em Am D G' },
-    { t: "House Tour", a: 'Sabrina Carpenter', capo: 1, x: 'F C Gm7 Bb' },
-    { t: "We Almost Broke Up Again Last Night", a: 'Sabrina Carpenter', bpm: 140, capo: 2, x: 'G Em C Cm D D7 B7 Dm A F#m E C#7' },
+    { t: "House Tour", a: 'Sabrina Carpenter', bpm: 118, capo: 4, x: 'Bm A Em D G' },
+    { t: "We Almost Broke Up Again Last Night", a: 'Sabrina Carpenter', bpm: 88, capo: 2, x: 'G C Cm D Em A F#m' },
     { t: "because i liked a boy", a: 'Sabrina Carpenter', capo: 4, x: 'G F# C D D7 Em F Cm' },
     { t: "emails i can't send", a: 'Sabrina Carpenter', ug: 'emails-i-cant-send-chords-4271605', bpm: 132, capo: 2, x: 'G C E7 Am F D7 Fm' }
   ];
