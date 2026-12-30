@@ -72,8 +72,8 @@
     /* Pide compartir el sonido. Devuelve el flujo, o null después de avisar. */
     async pide() {
       let f; S.ctx();
-      try { f = await navigator.mediaDevices.getDisplayMedia({ video: { displaySurface: 'monitor', frameRate: 1 }, audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false, suppressLocalAudioPlayback: false }, systemAudio: 'include', monitorTypeSurfaces: 'include' }); } catch (e) { avisar(e.name === 'NotAllowedError' ? 'Nothing was shared, so nothing was read.' : 'This browser can’t share the computer’s sound. Use Chrome or Edge.'); return null; }
-      const cerrar = () => f.getTracks().forEach(x => x.stop()); if (!f.getAudioTracks().length) { cerrar(); avisar('It was shared without sound. Try again and turn on “share system audio”.'); return null; }
+      try { f = await navigator.mediaDevices.getDisplayMedia({ video: { displaySurface: 'window', frameRate: 1 }, audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false, suppressLocalAudioPlayback: false }, windowAudio: 'window', systemAudio: 'include', monitorTypeSurfaces: 'include' }); /* windowAudio: solo el sonido de esa ventana; donde no existe, el navegador ofrece el de todo el sistema */ } catch (e) { avisar(e.name === 'NotAllowedError' ? 'Nothing was shared, so nothing was read.' : 'This browser can’t share the computer’s sound. Use Chrome or Edge.'); return null; }
+      const cerrar = () => f.getTracks().forEach(x => x.stop()); if (!f.getAudioTracks().length) { cerrar(); avisar('It was shared without sound. Try again and turn on the audio switch.'); return null; }
       try { if (!S.ctx().lector) { await S.ctx().audioWorklet.addModule('lector.js'); S.ctx().lector = true; } } catch (e) { cerrar(); avisar('The reader couldn’t start. Reload the page and try again.'); return null; }
       return f;
     },
@@ -282,7 +282,7 @@
       ligaGuia(); $('[data-copia]', panel).onclick = () => navigator.clipboard.writeText(u).then(() => avisar('Address copied.'), () => avisar('Couldn’t copy it.')); panel.hidden = false;
     }
     async function guiaPC() {
-      const pon = (h, listo) => { panel.innerHTML = `${cabeza('Read the song')}<section><ol><li>${h}</li><li>Tap Start, choose <strong>Entire screen</strong> and turn on <strong>share system audio</strong>.</li><li>${au.remoto ? 'Don’t play anything else or leave this page until the song ends.' : 'Then play the song from the beginning, and nothing else.'}</li></ol><button class="primario" data-ya ${listo ? '' : 'disabled'}>Start</button><p class="suave">Only the sound is read. Nothing is recorded, and the picture isn’t used.</p></section>${hojaP}`; ligaGuia(); };
+      const pon = (h, listo) => { panel.innerHTML = `${cabeza('Read the song')}<section><ol><li>${h}</li><li>Tap Start, ${au.remoto ? 'choose the <strong>Spotify window</strong> and turn on <strong>its audio</strong>.' : 'choose the <strong>window that plays the song</strong> and turn on <strong>its audio</strong>.'}</li><li>${au.remoto ? 'Don’t play anything else or leave this page until the song ends.' : 'Then play the song from the beginning, and nothing else.'}</li></ol><button class="primario" data-ya ${listo ? '' : 'disabled'}>Start</button><p class="suave">Only the sound is read. Nothing is recorded, and the picture isn’t used.</p></section>${hojaP}`; ligaGuia(); };
       if (!au.remoto) { pon('Get the song ready on this computer, paused at the beginning.', true); $('[data-ya]', panel).onclick = () => oir(); panel.hidden = false; return; }
       pon('Looking for Spotify on this computer…'); panel.hidden = false; let l = [], mal = '';
       try { l = (await Spotify.equipos()).filter(d => /computer/i.test(d.type)); } catch (x) { mal = x.message; }
@@ -312,7 +312,7 @@
         const q = oido.fuerza(); cu.push(oido.picos()); en.push(q);
         const r = reloj(t() - tarde - 2048 / sr); if (r.corte) { const a = cu.splice(-r.corte), b = en.splice(-r.corte); poner(); if (cu.length >= 30) tramos.push({ cu, en, ini, salto }); cu = a; en = b; } ini = r.ini; // saltó a otro punto: empieza un tramo nuevo
         nivel = nivel * 0.6 + q * 0.4;
-        if (q < 2e-5) { if (++callado === 60) oye = false, dice('No sound is arriving. Check that Spotify is playing on this computer and that “share system audio” was on.'); } else { if (callado >= 60) oye = true, dice(LEE); callado = 0; }
+        if (q < 2e-5) { if (++callado === 60) oye = false, dice('No sound is arriving. Check that Spotify is playing on this computer and that you shared its window with audio.'); } else { if (callado >= 60) oye = true, dice(LEE); callado = 0; }
         if (performance.now() - ult > 5000 && !editar) { ult = performance.now(); setTimeout(() => capta && poner()); }
         if (au.currentTime > c.dur - 0.6) setTimeout(() => capta && capta(true));
       }); salto = oido.salto; reloj = H.reloj(salto);
