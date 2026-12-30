@@ -11,10 +11,10 @@ export function acuerdo(a, b, dur) {
   while (s < dur) { while (i + 1 < a.length && a[i + 1][0] <= s) i++; while (j + 1 < b.length && b[j + 1][0] <= s) j++; const f = Math.min(dur, i + 1 < a.length ? a[i + 1][0] : dur, j + 1 < b.length ? b[j + 1][0] : dur), x = i < 0 ? -1 : familia(a[i][1]), y = j < 0 ? -1 : familia(b[j][1]); if (x >= 0 || y >= 0) { tot += f - s; if (x === y) si += f - s; } s = f; }
   return tot ? si / tot : 0;
 }
-/* Manda lo revisado; si no, lo último corregido a mano; si no, la lectura que más coincide con las demás. */
+/* Manda lo revisado; si no, lo último corregido a mano; si no, la lectura directa que más coincide con las demás; las viejas de micrófono, al final. */
 export function elegir(filas) {
   const fs = filas.map(f => ({ ...f, segs: f.segs ? JSON.parse(f.segs) : null })).sort((x, y) => y.id - x.id), con = fs.filter(f => f.segs), rit = fs.filter(f => f.patron || f.bpm);
-  const vistos = new Set(), oidas = con.filter(f => f.tipo === 'oido' && !vistos.has(f.aparato) && vistos.add(f.aparato));
+  const cual = con.some(f => f.tipo === 'directo') ? 'directo' : 'oido', vistos = new Set(), oidas = con.filter(f => f.tipo === cual && !vistos.has(f.aparato) && vistos.add(f.aparato));
   let v = con.find(f => f.revisada) || con.find(f => f.tipo === 'mano');
   const parecidas = f => oidas.filter(o => o.id !== f.id && o.aparato !== f.aparato).map(o => acuerdo(f.segs, o.segs, Math.min(f.dur, o.dur)));
   if (!v && oidas.length) v = oidas.map(f => { const p = parecidas(f); return { f, m: p.reduce((a, b) => a + b, 0) / (p.length || 1) }; }).sort((x, y) => y.m - x.m || y.f.id - x.f.id)[0].f;
@@ -26,7 +26,7 @@ const num = (x, a, b) => typeof x === 'number' && x >= a && x <= b;
 export function valida(b) {
   if (!b || typeof b !== 'object') return 'Bad data'; const { t, a, dur, tipo, segs, capo, bpm, patron, aparato } = b;
   if (typeof t !== 'string' || typeof a !== 'string' || t.length > 200 || a.length > 200 || !clave(t, a)) return 'Bad title or artist';
-  if (!num(dur, 20, 1800)) return 'Bad length'; if (tipo !== 'oido' && tipo !== 'mano') return 'Bad type';
+  if (!num(dur, 20, 1800)) return 'Bad length'; if (tipo !== 'directo' && tipo !== 'mano') return 'Bad type'; // 'oido' (micrófono) ya no se acepta
   if (!Number.isInteger(capo) || !num(capo, 0, 11)) return 'Bad capo'; if (bpm != null && (!Number.isInteger(bpm) || !num(bpm, 40, 200))) return 'Bad tempo'; if (patron != null && (typeof patron !== 'string' || !/^[AU-]{8}$/.test(patron) || !/[AU]/.test(patron))) return 'Bad pattern';
   if (typeof aparato !== 'string' || !/^[0-9a-f]{16}$/.test(aparato)) return 'Bad device';
   if (segs == null) return patron || bpm ? null : 'Nothing to save';
