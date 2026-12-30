@@ -193,3 +193,8 @@ body:has(.hoja) .pestanas { display: none; }
 .golpes-b { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; } .golpes-b .golpe8 { flex: 1; margin: 0; } .golpes-b .golpe8 > div { padding: 3px 0; border-radius: 8px; font-size: 12px; line-height: 1.1; } .golpes-b .golpe8 svg { width: 18px; height: 18px; margin-bottom: 1px; } .golpes-b .redondo { width: 44px; height: 44px; } .sin + .atril .golpes-b, .edita:not([hidden]) + .golpes-b { display: none; }
 .ya-ac, .sig-ac { cursor: pointer; -webkit-tap-highlight-color: transparent; touch-action: manipulation; } .ya-ac:active, .sig-ac:active { opacity: .6; }
 .hoja { padding-bottom: 230px; }
+
+/* Wait for me */
+.modo { margin: 0 0 14px; } .sin .modo, .esperando .tiempo, .esperando [data-ed], .esperando label:has([data-ve]), .esperando + .atril .golpes-b, .esperando + .atril .sig-ac progress, .espera[hidden], .espera [hidden] { display: none; }
+.modo-n { margin: 0 0 14px; } .modo-n .nota { margin: 0 0 10px; } .espera { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 44px; margin-bottom: 8px; } .espera .oido { margin: 0; min-height: 0; font-size: 17px; line-height: 1.25; } .espera button { flex: none; font-size: 15px; }
+.panel [data-rep] { width: 100%; margin-top: 14px; }

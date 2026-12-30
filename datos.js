@@ -84,6 +84,8 @@
   ];
   /* Acordes que lleva cada canción (formas, con su capo). Solo cuáles son: cuándo caen lo oye la app. */
   D.CONOCIDAS = [
+    { t: "The Last Time", a: "Taylor Swift", bpm: 94, capo: 7, x: 'C D Em G' },
+    { t: "People Watching", a: "Conan Gray", bpm: 124, capo: 5, x: 'C Em F Am G Dm' },
     { t: "Mientes", a: "Camila", bpm: 57, capo: 6, x: 'D C G Em' },
     { t: "Treat You Better", a: "Shawn Mendes", bpm: 83, capo: 6, x: 'Em D C G Am' },
     { t: "Stitches", a: "Shawn Mendes", bpm: 75, capo: 6, x: 'Em D G C Am' },
