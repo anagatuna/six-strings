@@ -84,6 +84,23 @@
   ];
   /* Acordes que lleva cada canción (formas, con su capo). Solo cuáles son: cuándo caen lo oye la app. */
   D.CONOCIDAS = [
+    { t: "Quédate", a: "Elenco de Soy Luna", bpm: 154, capo: 0, x: 'D Bm G A C F# Em F' },
+    { t: "Hoy se Encuentran a las Tres", a: "Santi Saez", bpm: 90, capo: 4, x: 'Am C Em F G' },
+    { t: "Ya No Más", a: "Pilar Pascual", bpm: 82, capo: 4, x: 'Bm G D A Em' },
+    { t: "Ven Junto A Mí", a: "Pilar Pascual", bpm: 124, capo: 5, x: 'G Em C D' },
+    { t: "NO ME OLVIDÉ", a: "MAX", bpm: 90, capo: 4, x: 'F C Am Dm G Em E' },
+    { t: "Yo Quisiera", a: "Reik", bpm: 78, capo: 2, x: 'G C Am D Bm' },
+    { t: "Ya Me Enteré", a: "Reik", bpm: 66, capo: 5, x: 'C#m B E A Dm C F Bb Gm' },
+    { t: "Creo en Ti", a: "Reik", bpm: 86, capo: 1, x: 'A Em G D Bm E' },
+    { t: "Un Año", a: "Sebastian Yatra", bpm: 95, capo: 4, x: 'C Em Am Dm G' },
+    { t: "Te Fuiste de Aquí", a: "Reik", bpm: 140, capo: 1, x: 'F C Bb Am Fm Em G Dm' },
+    { t: "Qué Vida la Mía", a: "Reik", bpm: 98, capo: 2, x: 'G Em Am D C Bm' },
+    { t: "Qué Gano Olvidándote", a: "Reik", bpm: 100, capo: 0, x: 'G D A Bm F#m' },
+    { t: "Tu Mirada", a: "Reik", bpm: 127, capo: 4, x: 'G C E D Bm Em' },
+    { t: "¡Corre!", a: "Jesse & Joy", bpm: 152, capo: 4, x: 'G D Em C Am Bm' },
+    { t: "La De La Mala Suerte", a: "Jesse & Joy", bpm: 140, capo: 4, x: 'A D Bm G Em' },
+    { t: "Ecos De Amor", a: "Jesse & Joy", bpm: 100, capo: 0, x: 'Em C G Bm D' },
+    { t: "Aléjate de Mí", a: "Camila", bpm: 73, capo: 4, x: 'Am G F Em C Dm' },
     { t: "Love Story", a: "Taylor Swift", bpm: 119, capo: 7, x: 'G D Em C A F#m' },
     { t: "You Belong With Me", a: "Taylor Swift", bpm: 130, capo: 4, x: 'D Am Em G A' },
     { t: "The Way I Loved You", a: "Taylor Swift", bpm: 80, capo: 3, x: 'D A Em G' },
