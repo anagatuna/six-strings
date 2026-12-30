@@ -84,6 +84,22 @@
   ];
   /* Acordes que lleva cada canción (formas, con su capo). Solo cuáles son: cuándo caen lo oye la app. */
   D.CONOCIDAS = [
+    { t: "good 4 u", a: "Olivia Rodrigo", bpm: 167, capo: 2, x: 'Em D G C Am' },
+    { t: "enough for you", a: "Olivia Rodrigo", bpm: 89, capo: 0, x: 'G Em C' },
+    { t: "jealousy, jealousy", a: "Olivia Rodrigo", bpm: 164, capo: 1, x: 'Am C G D' },
+    { t: "favorite crime", a: "Olivia Rodrigo", bpm: 87, capo: 2, x: 'G Em D C Am' },
+    { t: "I Think He Knows", a: "Taylor Swift", bpm: 100, capo: 3, x: 'G Em C D Bm' },
+    { t: "Cornelia Street", a: "Taylor Swift", bpm: 102, capo: 5, x: 'G D Em C' },
+    { t: "Death By A Thousand Cuts", a: "Taylor Swift", bpm: 94, capo: 2, x: 'A D Em Bm G F#m' },
+    { t: "False God", a: "Taylor Swift", bpm: 80, capo: 7, x: 'G C Em D' },
+    { t: "Daylight", a: "Taylor Swift", bpm: 75, capo: 5, x: 'G Am C D' },
+    { t: "My Boy Only Breaks His Favorite Toys", a: "Taylor Swift", bpm: 97, capo: 5, x: 'G C Em Bm D' },
+    { t: "Down Bad", a: "Taylor Swift", bpm: 80, capo: 4, x: 'G D Em C' },
+    { t: "Fresh Out The Slammer", a: "Taylor Swift", bpm: 88, capo: 2, x: 'G Em C' },
+    { t: "Guilty as Sin?", a: "Taylor Swift", bpm: 95, capo: 0, x: 'D Bm G A F#m' },
+    { t: "I Can Do It With a Broken Heart", a: "Taylor Swift", bpm: 130, capo: 5, x: 'G C Em D' },
+    { t: "The Bolter", a: "Taylor Swift", bpm: 92, capo: 5, x: 'C G D Em' },
+    { t: "Fearless", a: "Taylor Swift", bpm: 100, capo: 3, x: 'D G A Em' },
     { t: "Blowing Smoke", a: "Gracie Abrams", bpm: 140, capo: 4, x: 'Em G C D' },
     { t: "I Love You, I'm Sorry", a: "Gracie Abrams", bpm: 116, capo: 3, x: 'G D Am C' },
     { t: "us.", a: "Gracie Abrams", bpm: 102, capo: 0, x: 'Em G Bm D C' },
