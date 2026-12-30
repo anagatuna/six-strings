@@ -152,6 +152,7 @@
     { id: 'rising', t: 'House of the Rising Sun', a: 'Traditional', c: 3, bpm: 110, x: 'There [Am]is a [C]house in [D]New Or[F]leans\nthey [Am]call the [C]Rising [E]Sun, [E]\nand it\u2019s [Am]been the [C]ruin of [D]many a poor [F]boy,\nand [Am]God, I [E]know I\u2019m [Am]one. [E]' }
   ];
   /* Acordes que lleva cada canción (formas, con su capo). Solo cuáles son: cuándo caen lo oye la app. */
+  /* af: también se suele tocar con las cuerdas más flojas (-1 = medio tono abajo). La hoja lo ofrece; el capo sigue siendo el de afinación normal. */
   D.CONOCIDAS = [
     { t: "The Last Time", a: "Taylor Swift", bpm: 94, capo: 7, x: 'C D Em G' },
     { t: "People Watching", a: "Conan Gray", bpm: 124, capo: 5, x: 'C Em F Am G Dm' },
@@ -170,7 +171,7 @@
     { t: "NO ME OLVIDÉ", a: "MAX", bpm: 90, capo: 4, x: 'F C Am Dm G Em E' },
     { t: "Yo Quisiera", a: "Reik", bpm: 78, capo: 2, x: 'G C Am D Bm' },
     { t: "Ya Me Enteré", a: "Reik", bpm: 66, capo: 5, x: 'C#m B E A Dm C F Bb Gm' },
-    { t: "Creo en Ti", a: "Reik", bpm: 86, capo: 1, x: 'A Em G D Bm E' },
+    { t: "Creo en Ti", a: "Reik", bpm: 86, capo: 1, af: -1, x: 'A Em G D Bm E' },
     { t: "Un Año", a: "Sebastian Yatra", bpm: 95, capo: 4, x: 'C Em Am Dm G' },
     { t: "Te Fuiste de Aquí", a: "Reik", bpm: 140, capo: 1, x: 'F C Bb Am Fm Em G Dm' },
     { t: "Qué Vida la Mía", a: "Reik", bpm: 98, capo: 2, x: 'G Em Am D C Bm' },
@@ -181,7 +182,7 @@
     { t: "Ecos De Amor", a: "Jesse & Joy", bpm: 100, capo: 0, x: 'Em C G Bm D' },
     { t: "Aléjate de Mí", a: "Camila", bpm: 73, capo: 4, x: 'Am G F Em C Dm' },
     { t: "Love Story", a: "Taylor Swift", bpm: 119, capo: 7, x: 'G D Em C A F#m' },
-    { t: "You Belong With Me", a: "Taylor Swift", bpm: 130, capo: 4, x: 'D Am Em G A' },
+    { t: "You Belong With Me", a: "Taylor Swift", bpm: 130, capo: 4, af: -1, x: 'D Am Em G A' },
     { t: "The Way I Loved You", a: "Taylor Swift", bpm: 80, capo: 3, x: 'D A Em G' },
     { t: "Mr. Perfectly Fine", a: "Taylor Swift", bpm: 136, capo: 2, x: 'C G Am F D' },
     { t: "Entre Tu y Yo", a: "Pablo Espinosa", bpm: 107, capo: 0, x: 'A E D Dm' },
@@ -294,7 +295,7 @@
     { t: "drop dead", a: "Olivia Rodrigo", bpm: 130, capo: 1, x: 'G D C' },
     { t: "stupid song", a: "Olivia Rodrigo", bpm: 128, capo: 4, x: 'G C D Em Am' },
     { t: "Vicious", a: 'Sabrina Carpenter', ug: 'vicious-chords-4252996', bpm: 130, capo: 0, x: 'G F C Em D' },
-    { t: "the cure", a: 'Olivia Rodrigo', bpm: 144, ritmo: { p: 'A-A-A-A-', nota: 'Steady downstrokes, one per beat, the whole way through. Each chord lasts two bars, so count to eight.' }, capo: 6, x: 'Em G C Am D' },
+    { t: "the cure", a: 'Olivia Rodrigo', bpm: 144, ritmo: { p: 'A-A-A-A-', nota: 'Steady downstrokes, one per beat, the whole way through. Each chord lasts two bars, so count to eight.' }, capo: 6, af: -1, x: 'Em G C Am D' },
     { t: "Coincidence", a: 'Sabrina Carpenter', ug: 'coincidence-chords-5397933', bpm: 158, ritmo: { p: 'AA-AA-AU', nota: 'Two downs, two downs, then down and up. It’s fast: slow it down first, then build up to the song’s speed.' }, capo: 2, x: 'D Em F#m G Am Gm F#7 Bb' },
     { t: "Espresso", a: 'Sabrina Carpenter', bpm: 104, capo: 0, x: 'Dm7 Em7 Am7' },
     { t: "Please Please Please", a: 'Sabrina Carpenter', bpm: 107, capo: 2, x: 'G Bm Em C Am D Cm Eb Gm' },
