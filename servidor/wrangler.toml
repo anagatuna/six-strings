@@ -5,7 +5,7 @@ send_metrics = false
 preview_urls = false
 
 [vars]
-ORIGENES = "https://anagatuna.github.io"
+ORIGENES = "https://six-strings.altc3456.workers.dev,https://anagatuna.github.io"
 
 [[d1_databases]]
 binding = "DB"

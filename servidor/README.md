@@ -18,6 +18,9 @@ Crea `.dev.vars` (no se sube) con `GRUPO="prueba-local"` y `ORIGENES="http://127
 5. `npx wrangler secret put GRUPO` (el código que se da a los amigos: largo y al azar)
 6. Poner la dirección del Worker en `url`, en `../grupo.js`, y subir la app.
 
+## Publicar la app
+`node sitio.mjs` la sube a https://six-strings.altc3456.workers.dev/ (Worker `six-strings`, solo archivos). La copia de GitHub Pages sigue en marcha y avisa de la dirección nueva.
+
 ## Revisar canciones
 Con `npx wrangler d1 execute six-strings-songs --remote --command "..."`:
 

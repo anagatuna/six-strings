@@ -8,6 +8,7 @@
   const G = window.Grupo = {
     url: 'https://six-strings-songs.altc3456.workers.dev', // dirección del servidor (servidor/README.md)
     hay: () => !!G.url, dentro: () => !!(G.url && yo.codigo),
+    clave: x => { if (x) { yo.codigo = String(x).slice(0, 100); guarda(); } return yo.codigo || ''; },
     /* La mejor versión que haya, o null. Nunca falla: sin internet la app sigue igual. */
     async trae(c) { if (!G.url || !c.t || !c.ar) return null; try { return await pide('/cancion?' + new URLSearchParams({ t: c.t, a: c.ar, dur: c.dur })); } catch (e) { return null; } },
     async manda(x) { if (!yo.aparato) { yo.aparato = [...crypto.getRandomValues(new Uint8Array(8))].map(b => b.toString(16).padStart(2, '0')).join(''); guarda(); } return (await pide('/cancion', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Grupo': yo.codigo }, body: JSON.stringify({ ...x, aparato: yo.aparato }) })).id; }

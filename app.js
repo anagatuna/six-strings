@@ -22,6 +22,28 @@
   const op = async (modo, f) => { const b = await abrir(); return new Promise((ok, mal) => { const t = b.transaction('canciones', modo), r = f(t.objectStore('canciones')); t.oncomplete = () => ok(r.result); t.onerror = t.onabort = () => mal(t.error); }); };
   const Biblio = { todas: () => op('readonly', s => s.getAll()), una: id => op('readonly', s => s.get(id)), guardar: c => op('readwrite', s => s.put(c)), borrar: id => op('readwrite', s => s.delete(id)) };
 
+  /* ---------- Llevar los datos a otro sitio o aparato ----------
+     Todo menos los audios y la sesión de Spotify, comprimido en un texto que se copia y se pega. */
+  const NUEVA = 'https://six-strings.altc3456.workers.dev/', MARCA = 'SIX-STRINGS-1:';
+  const saca = async () => ({ datos, canciones: (await Biblio.todas()).map(c => ({ ...c, audio: undefined })) });
+  async function mete(j) { if (!j || !j.datos || !Array.isArray(j.canciones)) throw 0; Object.keys(inicial).forEach(k => { if (k in j.datos) datos[k] = j.datos[k]; }); guardar(); let n = 0; for (const c of j.canciones) if (c && c.id && !(await Biblio.una(c.id))) { await Biblio.guardar(c); n++; } if (j.grupo && window.Grupo) Grupo.clave(j.grupo); return n; }
+  const pasa = (b, t) => new Response(b.stream().pipeThrough(t));
+  async function empaca() {
+    const b = await pasa(new Blob([JSON.stringify({ ...await saca(), grupo: window.Grupo ? Grupo.clave() : '' })]), new CompressionStream('gzip')).blob();
+    return MARCA + await new Promise((ok, mal) => { const r = new FileReader(); r.onload = () => ok(r.result.split(',')[1]); r.onerror = mal; r.readAsDataURL(b); });
+  }
+  async function desempaca(x) { x = x.replace(/\s+/g, ''); if (!x.startsWith(MARCA)) throw 0; return mete(await pasa(new Blob([Uint8Array.from(atob(x.slice(MARCA.length)), c => c.charCodeAt(0))]), new DecompressionStream('gzip')).json()); }
+  /* Safari solo deja copiar dentro del toque: se le da la promesa, no el texto. */
+  async function copiaDatos() {
+    try { const t = empaca(); if (window.ClipboardItem) await navigator.clipboard.write([new ClipboardItem({ 'text/plain': t.then(x => new Blob([x], { type: 'text/plain' })) })]); else await navigator.clipboard.writeText(await t); avisar('Copied. Now paste it in the other app’s Settings.'); return true; }
+    catch (e) { avisar('Your data couldn’t be copied. Use Save backup in Settings.'); return false; }
+  }
+  async function pegaDatos() {
+    let x; try { x = await navigator.clipboard.readText(); } catch (e) { return avisar('The browser didn’t allow pasting. Try again and tap Paste.'); }
+    try { const n = await desempaca(x); P.ajustes(); avisar(n ? `Your progress and ${n} ${n === 1 ? 'song are' : 'songs are'} here.` : 'Your progress is here.'); } catch (e) { avisar('First tap “Copy my data” in the other app, then paste here.'); }
+  }
+  const mudado = () => location.hostname === 'anagatuna.github.io';
+
   /* ---------- Piezas ---------- */
   function diagrama(n, mini) {
     const f = D.forma(n); if (!f) return '';
@@ -200,10 +222,11 @@
       vista.innerHTML = `<h1 class="grande">Slide your finger across the strings</h1><p>That’s ${esc(nom('G'))}. In a few days you’ll play it on your own guitar.</p><h2>Have you played before?</h2><ul class="lista"><li><button class="renglon" data-nivel="0"><strong>Never</strong></button></li><li><button class="renglon" data-nivel="1"><strong>I know a few chords</strong></button></li><li><button class="renglon" data-nivel="2"><strong>I can play songs</strong></button></li></ul>`;
       $$('[data-nivel]').forEach(b => b.onclick = () => { datos.nivel = +b.dataset.nivel; lecciones.slice(0, [0, 4, 9][datos.nivel]).forEach(l => datos.hechas[l.id] = datos.hechas[l.id] || 'saltada'); guardar(); dispatchEvent(new Event('hashchange')); }); return;
     }
-    vista.innerHTML = `<h1>What do you want to play?</h1><div class="portada"></div>
+    vista.innerHTML = `<h1>What do you want to play?</h1>${mudado() ? `<div class="tarjeta"><h3>Six Strings has a new address</h3><ol><li>Tap Copy my data.</li><li>Open the new address and add it to your Home Screen.</li><li>There, go to Settings and tap Paste my data.</li></ol><div class="fila"><button class="primario" data-lleva>Copy my data</button><a class="boton" href="${NUEVA}">Open new address</a></div></div>` : ''}<div class="portada"></div>
       <div class="dos"><section><h2>${n ? 'Your next lesson' : 'Start here'}</h2><div class="tarjeta"><h3>${sig ? esc(sig.t) : 'You’ve finished every lesson'}</h3><p class="suave">${sig ? `${sig.p.length} short steps` : 'Keep going with your songs.'}</p><progress max="${lecciones.length}" value="${n}" aria-label="Lessons done"></progress><p class="nota suave">${n} of ${lecciones.length} lessons done</p><a class="boton primario" href="${sig ? '#leccion/' + sig.id : '#canciones'}">${sig ? 'Open lesson' : 'Go to songs'}</a></div></section>
       <section><h2>Today</h2><div class="tarjeta"><div class="cifra">${min}<small> of ${datos.meta} min</small></div><progress max="${datos.meta}" value="${min}" aria-label="Minutes today"></progress><p class="nota suave">${r ? `${r}-day practice streak` : 'Practice one minute to start a streak'}</p></div></section></div>
       <h2>Warm up</h2><ul class="lista"><li><a href="#afinador"><strong>Tune your guitar</strong><span class="suave">1 min</span></a></li><li><a href="#practica/cambio"><strong>Switch between two chords</strong><span class="suave">1 min</span></a></li><li><a href="#practica/rasgueo"><strong>Strum with a metronome</strong><span class="suave">3 min</span></a></li></ul>`;
+    const ll = $('[data-lleva]'); if (ll) ll.onclick = copiaDatos;
   };
   P.lecciones = function () {
     const sig = lecciones.find(l => !datos.hechas[l.id]);
@@ -254,13 +277,14 @@
   P.afinador = function () { vista.innerHTML = '<h1>Tuner</h1><div class="z tarjeta afina"></div>'; activo = true; return Ej.afinar($('.z')); };
   P.ajustes = function () {
     Mastil.poner({ acorde: 'C' });
-    vista.innerHTML = `<h1>Settings</h1><h2>Playing</h2><ul class="lista"><li><label class="sw"><span>Name chords Do, Re, Mi</span><input type="checkbox" role="switch" data-k="latino" ${datos.latino ? 'checked' : ''}></label></li><li><label class="sw"><span>Left-handed neck and diagrams</span><input type="checkbox" role="switch" data-k="zurdo" ${datos.zurdo ? 'checked' : ''}></label></li><li><label class="sw"><span>Daily goal</span><select data-meta>${opciones([5, 10, 15, 20, 30, 45], datos.meta, m => m + ' min')}</select></label></li></ul><h2>Voice</h2><ul class="lista"><li><label class="sw"><span>Read lessons and practice aloud</span><input type="checkbox" role="switch" data-k="voz" ${datos.voz ? 'checked' : ''}></label></li><li><label class="sw"><span>Voice speed</span><select data-vr>${opciones([0.75, 0.9, 1.1], datos.vozRit, v => ({ 0.75: 'Slow', 0.9: 'Normal', 1.1: 'Fast' })[v])}</select></label></li><li><button class="renglon azul" data-pv>Test the voice</button></li></ul><h2>Your data</h2><ul class="lista"><li><button class="renglon azul" data-ex>Save backup</button></li><li><button class="renglon azul" data-im>Restore backup</button></li></ul><p class="pienota">Your progress and songs live only on this device. If you clear the browser’s data, they’re gone. A backup includes progress, chords and lyrics, but not audio files.</p><h2>Sound</h2><ul class="lista"><li><button class="renglon azul" data-prueba>Test the sound</button></li></ul><p class="pienota">You should hear a G chord. Version 32.</p><input type="file" accept=".json" hidden>`; $('[data-prueba]').onclick = () => S.rasguear('G');
+    vista.innerHTML = `<h1>Settings</h1><h2>Playing</h2><ul class="lista"><li><label class="sw"><span>Name chords Do, Re, Mi</span><input type="checkbox" role="switch" data-k="latino" ${datos.latino ? 'checked' : ''}></label></li><li><label class="sw"><span>Left-handed neck and diagrams</span><input type="checkbox" role="switch" data-k="zurdo" ${datos.zurdo ? 'checked' : ''}></label></li><li><label class="sw"><span>Daily goal</span><select data-meta>${opciones([5, 10, 15, 20, 30, 45], datos.meta, m => m + ' min')}</select></label></li></ul><h2>Voice</h2><ul class="lista"><li><label class="sw"><span>Read lessons and practice aloud</span><input type="checkbox" role="switch" data-k="voz" ${datos.voz ? 'checked' : ''}></label></li><li><label class="sw"><span>Voice speed</span><select data-vr>${opciones([0.75, 0.9, 1.1], datos.vozRit, v => ({ 0.75: 'Slow', 0.9: 'Normal', 1.1: 'Fast' })[v])}</select></label></li><li><button class="renglon azul" data-pv>Test the voice</button></li></ul><h2>Your data</h2><ul class="lista"><li><button class="renglon azul" data-copiad>Copy my data</button></li><li><button class="renglon azul" data-pegad>Paste my data</button></li><li><button class="renglon azul" data-ex>Save backup</button></li><li><button class="renglon azul" data-im>Restore backup</button></li></ul><p class="pienota">Your progress and songs live only on this device. If you clear the browser’s data, they’re gone. To move them, copy here and paste in the other app. Audio files aren’t included.</p><h2>Sound</h2><ul class="lista"><li><button class="renglon azul" data-prueba>Test the sound</button></li></ul><p class="pienota">You should hear a G chord. Version 33.</p><input type="file" accept=".json" hidden>`; $('[data-prueba]').onclick = () => S.rasguear('G');
     $('[data-vr]').onchange = e => { datos.vozRit = +e.target.value; guardar(); Voz.decir(F.prueba); }; $('[data-pv]').onclick = () => { if (Voz.si()) Voz.decir(F.prueba); else avisar('Turn on “Read lessons and practice aloud” first.'); };
     $('[data-meta]').onchange = e => { datos.meta = +e.target.value; guardar(); };
     $$('[data-k]').forEach(c => c.onchange = () => { datos[c.dataset.k] = c.checked; guardar(); Mastil.dibujar(); });
-    $('[data-ex]').onclick = async () => { const cs = (await Biblio.todas()).map(c => ({ ...c, audio: undefined })); const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify({ datos, canciones: cs })], { type: 'application/json' })); a.download = 'six-strings-backup.json'; a.click(); };
+    $('[data-ex]').onclick = async () => { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify(await saca())], { type: 'application/json' })); a.download = 'six-strings-backup.json'; a.click(); };
+    $('[data-copiad]').onclick = copiaDatos; $('[data-pegad]').onclick = pegaDatos;
     $('[data-im]').onclick = () => $('input[type=file]').click();
-    $('input[type=file]').onchange = async e => { try { const j = JSON.parse(await e.target.files[0].text()); if (!j.datos || !Array.isArray(j.canciones)) throw 0; Object.keys(inicial).forEach(k => { if (k in j.datos) datos[k] = j.datos[k]; }); guardar(); for (const c of j.canciones) if (c && c.id && !(await Biblio.una(c.id))) await Biblio.guardar(c); avisar('Backup restored.'); P.ajustes(); } catch (x) { avisar('That file isn’t a Six Strings backup.'); } };
+    $('input[type=file]').onchange = async e => { try { await mete(JSON.parse(await e.target.files[0].text())); avisar('Backup restored.'); P.ajustes(); } catch (x) { avisar('That file isn’t a Six Strings backup.'); } };
   };
 
   /* ---------- Canciones ---------- */

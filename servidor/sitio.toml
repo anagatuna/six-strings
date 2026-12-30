@@ -1,0 +1,9 @@
+# La app (solo archivos, sin código). Se publica con: node sitio.mjs
+name = "six-strings"
+compatibility_date = "2026-04-01"
+send_metrics = false
+preview_urls = false
+workers_dev = true
+
+[assets]
+directory = "./.sitio"
