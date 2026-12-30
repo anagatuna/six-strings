@@ -227,3 +227,11 @@ body:has(.hoja) .pestanas { display: none; }
 .niv.leyendo, .niv.f-subida, .niv.f-guardada { background: var(--palido); color: var(--azul); } .niv.f-corta, .niv.f-rara { background: #fdecee; color: var(--mal); }
 .album .mando .fila { margin-top: 14px; } .album .mando .primario[data-ya] { width: 100%; min-height: 50px; } .marcha h2 { margin: 2px 0 0; } .marcha [data-van] { margin: 0; }
 .album [hidden] { display: none; } .album .tarjeta h2 { margin-top: 0; } .album .marcha h2 { margin-top: 2px; }
+
+/* Entrada con cuenta */
+.puerta { padding-top: 0; } .puerta .barra, .puerta .pestanas, .puerta .mastil { display: none; } .puerta main { padding-top: 0; padding-bottom: 0; }
+.entrada { min-height: 100vh; min-height: 100dvh; display: grid; place-items: center; padding: max(24px, env(safe-area-inset-top)) 0 max(24px, env(safe-area-inset-bottom)); }
+.entrada .tarjeta { width: 100%; max-width: 400px; padding: 36px 28px 28px; text-align: center; } .entrada img { display: block; margin: 0 auto 18px; border-radius: 17px; } .entrada h1 { margin: 0 0 8px; } .entrada p { margin: 0 0 24px; } .entrada .pienota { margin: 20px 0 0; font-size: 13px; }
+.entrada form { display: grid; gap: 12px; } .entrada input { text-align: center; } .entrada .enlace { margin-top: 10px; } .entrada .fallo { margin: 14px 0 0; color: var(--mal); font-size: 15px; }
+.google, .google:hover { width: 100%; min-height: 50px; background: #fff; color: #1f1f1f; border: 1px solid #747775; gap: 12px; } .google:hover { background: #f8faff; } .google svg { width: 20px; height: 20px; flex: none; }
+.quien { min-width: 0; display: grid; } .quien small { font-size: 14px; color: var(--suave); overflow: hidden; text-overflow: ellipsis; } .renglon.rojo, .renglon.rojo:hover { color: var(--mal); }

@@ -1,0 +1,24 @@
+/* node prueba-cuentas.mjs, con google-falso.mjs y el servidor local en marcha (README). */
+import assert from 'assert'; import { randomBytes } from 'node:crypto';
+const U = 'http://127.0.0.1:8787', N = randomBytes(20).toString('hex'), P = Date.now();
+const firma = x => fetch('http://127.0.0.1:8799/firma?' + new URLSearchParams({ nonce: N, ...x })).then(r => r.text());
+const pide = async (m, r, b, s, g) => { const x = await fetch(U + r, { method: m, headers: { 'Content-Type': 'application/json', ...(s ? { Authorization: 'Bearer ' + s } : {}), ...(g ? { 'X-Grupo': g } : {}) }, body: b ? JSON.stringify(b) : undefined }); return [x.status, await x.json()]; };
+const entra = async (x, g, n = N) => pide('POST', '/entrar', { token: await firma(x), nonce: n }, null, g), A = P + 'a', B = P + 'b', G = 'prueba-local';
+for (const m of [{ mala: 1 }, { aud: 'otra' }, { iss: 'https://malo.example' }, { exp: -100 }, { alg: 'none' }, { nonce: 'x'.repeat(30) }]) assert.equal((await entra({ sub: A, ...m }, G))[0], 401, JSON.stringify(m));
+assert.equal((await pide('POST', '/entrar', { token: 'a.b.c', nonce: N }))[0], 401); assert.equal((await pide('POST', '/entrar', {}))[0], 401);
+assert.equal((await entra({ sub: A }))[0], 409, 'nueva sin invitación'); assert.equal((await entra({ sub: A }, 'mala'))[0], 409);
+let [e, a] = await entra({ sub: A }, G); assert.equal(e, 201); assert.equal(a.nombre, 'Ana Prueba'); const a2 = (await entra({ sub: A }))[1]; assert.equal(a2.id, a.id, 'ya con cuenta no pide código'); const b = (await entra({ sub: B }, G))[1]; assert.notEqual(b.id, a.id);
+for (const s of [null, 'f'.repeat(64), 'x']) assert.equal((await pide('GET', '/datos', null, s))[0], 401);
+const c = (id, m, x = {}) => ({ id, m, j: x && JSON.stringify({ id, t: 'á', ...x }) }), pon = (s, b) => pide('PUT', '/datos', b, s), lee = async (s, d = 0) => (await pide('GET', '/datos?desde=' + d, null, s))[1];
+assert.equal((await pon(a.sesion, { canciones: [c('u1', 100, { v: 1 }), c('u2', 100)] }))[0], 200); let r = await lee(a2.sesion); assert.equal(r.canciones.length, 2, 'el otro aparato las ve'); assert.equal((await lee(b.sesion)).canciones.length, 0, 'otra persona no');
+await pon(b.sesion, { canciones: [c('u1', 9999, { v: 'b' })] }); assert.equal(JSON.parse((await lee(a.sesion)).canciones.find(x => x.id === 'u1').j).v, 1, 'mismo id de otra persona no la toca');
+await pon(a2.sesion, { canciones: [c('u1', 200, { v: 2 })] }); await pon(a.sesion, { canciones: [c('u1', 150, { v: 'viejo' })] }); let n = await lee(a.sesion, r.rev); assert.equal(n.canciones.length, 1); assert.equal(JSON.parse(n.canciones[0].j).v, 2, 'gana lo último');
+await pon(a.sesion, { canciones: [c('u2', 300, null)] }); n = await lee(a2.sesion, n.rev); assert.deepEqual([n.canciones[0].id, n.canciones[0].j], ['u2', null], 'borrada');
+await pon(a.sesion, { canciones: [c('u3', 9e15)] }); n = await lee(a.sesion, n.rev); assert.ok(n.canciones[0].m <= Date.now(), 'reloj adelantado');
+for (const m of [{ canciones: [{ id: 1 }] }, { canciones: [{ id: 'x', m: 1, j: 'no' }] }, { canciones: Array(16).fill(c('z', 1)) }, { canciones: 'x' }, { datos: 'x', drev: 0 }, { datos: '{}' }]) assert.equal((await pon(a.sesion, m))[0], 400, JSON.stringify(m).slice(0, 60)); assert.equal((await pon(a.sesion, { canciones: [{ id: 'x', m: 1, j: '{' + 'x'.repeat(1600000) }] }))[0], 413);
+assert.equal((await pon(a.sesion, { datos: '{"a":1}', drev: 0 }))[1].drev, 1); assert.equal((await pon(a2.sesion, { datos: '{"a":2}', drev: 0 }))[1].drev, null, 'progreso: no pisa'); assert.equal((await lee(a2.sesion)).datos, '{"a":1}');
+for (let i = 0; i < 4; i++) await pon(b.sesion, { canciones: Array.from({ length: 15 }, (_, k) => c('n' + (i * 15 + k), 5)) }); let v = 0, d = 0, p; do { p = await lee(b.sesion, d); v += p.canciones.length; d = p.rev; } while (p.mas); assert.equal(v, 61, 'por hojas');
+const can = s => pide('POST', '/cancion', { t: 'Cuenta ' + P, a: 'Ana', dur: 100, tipo: 'directo', segs: [[0, 'C'], [9, 'G']], capo: 0, aparato: '0'.repeat(16) }, s); assert.equal((await can(a.sesion))[0], 201, 'comparte sin código'); assert.equal((await can())[0], 403);
+assert.equal((await pide('DELETE', '/sesion', null, a2.sesion))[0], 200); assert.equal((await pide('GET', '/datos', null, a2.sesion))[0], 401); assert.equal((await pide('GET', '/datos', null, a.sesion))[0], 200);
+assert.equal((await pide('DELETE', '/cuenta', null, a.sesion))[0], 200); assert.equal((await pide('GET', '/datos', null, a.sesion))[0], 401); assert.equal((await entra({ sub: A }))[0], 409, 'borrada del todo'); assert.equal((await lee(b.sesion, 0)).canciones.length, 25, 'la otra sigue');
+assert.ok((await (await fetch(U + '/canciones')).json()).some(x => x.t === 'Cuenta ' + P), 'lo compartido se queda'); await pide('DELETE', '/cuenta', null, b.sesion); console.log('Cuentas: todo bien.');

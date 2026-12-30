@@ -1,4 +1,5 @@
 /* Canciones compartidas entre amigos. Leer es libre; guardar pide el código del grupo (secreto GRUPO). */
+import { cuentas, deSesion } from './cuentas.js';
 const MAX = 65536, GUARDA = 12;
 export const llano = s => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/(\S)\s*[([].*$/, '$1').replace(/(\S)\s+-\s.*$/, '$1').replace(/&/g, ' and ').replace(/[^\p{L}\p{N} ]/gu, '').replace(/\s+/g, ' ').trim();
 export const clave = (t, a) => { const x = llano(t), y = llano(String(a || '').split(/,|&|\sfeat\.?\s|\sft\.?\s/i)[0]); return x && y ? x + '|' + y : null; };
@@ -46,12 +47,13 @@ async function mismo(a, b) { const h = x => crypto.subtle.digest('SHA-256', new 
 export default {
   async fetch(req, env) {
     const o = req.headers.get('Origin') || '', vale = String(env.ORIGENES || '').split(',').includes(o), u = new URL(req.url);
-    const cab = { 'Content-Type': 'application/json', 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff', Vary: 'Origin', ...(vale ? { 'Access-Control-Allow-Origin': o, 'Access-Control-Allow-Headers': 'Content-Type, X-Grupo', 'Access-Control-Allow-Methods': 'GET, POST', 'Access-Control-Max-Age': '86400' } : {}) };
+    const cab = { 'Content-Type': 'application/json', 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff', Vary: 'Origin', ...(vale ? { 'Access-Control-Allow-Origin': o, 'Access-Control-Allow-Headers': 'Content-Type, X-Grupo, Authorization', 'Access-Control-Allow-Methods': 'GET, POST, PUT, DELETE', 'Access-Control-Max-Age': '86400' } : {}) };
     const di = (x, s = 200) => new Response(s === 204 ? null : JSON.stringify(x), { status: s, headers: cab });
     try {
       if (req.method === 'OPTIONS') return di(null, 204);
       const dentro = async () => { const g = req.headers.get('X-Grupo') || ''; return !!env.GRUPO && g.length <= 100 && await mismo(g, env.GRUPO); };
       if (u.pathname === '/grupo' && req.method === 'GET') return await dentro() ? di({ ok: true }) : di({ error: 'Wrong group code' }, 403);
+      const cu = await cuentas(req, env, u, di, dentro); if (cu) return cu;
       if (u.pathname === '/canciones' && req.method === 'GET') {
         const { results } = await env.DB.prepare('SELECT MAX(id) id, t, a, dur, SUM(revisada) > 0 revisada FROM versiones WHERE oculta = 0 AND segs IS NOT NULL GROUP BY clave ORDER BY 1 DESC LIMIT 200').all();
         return di(results.map(({ t, a, dur, revisada }) => ({ t, a, dur, revisada: !!revisada })));
@@ -63,18 +65,18 @@ export default {
         return di(elegir(cercanas(results, dur)));
       }
       if (req.method === 'POST') {
-        if (!await dentro()) return di({ error: 'Wrong group code' }, 403);
+        const yo = await deSesion(env, req); if (!yo && !await dentro()) return di({ error: 'Wrong group code' }, 403);
         if (+req.headers.get('Content-Length') > MAX) return di({ error: 'Too big' }, 413); const x = await req.text(); if (x.length > MAX) return di({ error: 'Too big' }, 413);
         let b; try { b = JSON.parse(x); } catch (e) { return di({ error: 'Bad data' }, 400); } const mal = valida(b); if (mal) return di({ error: mal }, 400);
         const k = clave(b.t, b.a);
         const [r] = await env.DB.batch([
-          env.DB.prepare('INSERT INTO versiones (clave, t, a, dur, tipo, segs, capo, bpm, patron, aparato) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)').bind(k, b.t, b.a, b.dur, b.tipo, b.segs ? JSON.stringify(b.segs) : null, b.capo, b.bpm ?? null, b.patron ?? null, b.aparato),
+          env.DB.prepare('INSERT INTO versiones (clave, t, a, dur, tipo, segs, capo, bpm, patron, aparato, usuario) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)').bind(k, b.t, b.a, b.dur, b.tipo, b.segs ? JSON.stringify(b.segs) : null, b.capo, b.bpm ?? null, b.patron ?? null, b.aparato, yo ? yo.id : null),
           /* Quedan las últimas de cada tipo; las revisadas no se borran nunca. */
           env.DB.prepare('DELETE FROM versiones WHERE clave = ?1 AND tipo = ?2 AND revisada = 0 AND id NOT IN (SELECT id FROM versiones WHERE clave = ?1 AND tipo = ?2 ORDER BY id DESC LIMIT ?3)').bind(k, b.tipo, GUARDA)
         ]);
         return di({ id: r.meta.last_row_id }, 201);
       }
       return di({ error: 'Not allowed' }, 405);
-    } catch (e) { console.error(e); return di({ error: 'Server error' }, 500); }
+    } catch (e) { if (e.http) return di({ error: e.message }, e.http); console.error(e); return di({ error: 'Server error' }, 500); }
   }
 };

@@ -1,7 +1,8 @@
 /* Conexión con Spotify (PKCE, sin secreto) y con LRCLIB para las letras. */
 (function () {
   'use strict';
-  const K = 'seis-cuerdas-spotify', Sp = window.Spotify = {}, ls = localStorage; let est = {}; try { est = JSON.parse(ls.getItem(K) || '{}'); } catch (e) { }
+  let caja = ''; try { caja = JSON.parse(localStorage.getItem('seis-cuerdas-cuenta')).caja || ''; } catch (e) { } // cada persona, su Spotify
+  const K = 'seis-cuerdas-spotify' + caja, Sp = window.Spotify = {}, ls = localStorage; let est = {}; try { est = JSON.parse(ls.getItem(K) || '{}'); } catch (e) { }
   const guarda = () => ls.setItem(K, JSON.stringify(est));
   const ALC = 'user-read-playback-state user-read-currently-playing user-modify-playback-state playlist-read-private playlist-read-collaborative';
   Sp.DE = '92a403e59cc0429da1f6a3c7bd67f19c'; // Client ID de la app de Spotify que comparten los amigos (no es secreto). Vacío: cada quien pone el suyo.

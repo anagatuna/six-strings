@@ -79,10 +79,11 @@
     },
     /* Llama a cada({ d, buf, tarde }) con cada bloque; buf son las últimas 4096 muestras y tarde, cuánto hace que sonó. */
     escucha(f, cada) {
+      App.oyendo = (App.oyendo || 0) + 1; let abierto = true;
       const x = S.ctx(), src = x.createMediaStreamSource(f), lp = x.createBiquadFilter(), k = Math.max(1, Math.min(16, 2 ** Math.round(Math.log2(x.sampleRate / 11025)))) /* potencia de 2: a 96 o 192 kHz también salen 1024 muestras justas */, sp = new AudioWorkletNode(x, 'lector', { numberOfInputs: 1, numberOfOutputs: 1, channelCount: 1, channelCountMode: 'explicit', processorOptions: { n: 1024 * k } }), g = x.createGain(); lp.frequency.value = 3500; g.gain.value = 0; src.connect(lp); lp.connect(sp); sp.connect(g); g.connect(x.destination);
       const paso = 1024, sr = x.sampleRate / k, buf = new Float32Array(4096);
       sp.port.onmessage = ({ data: e }) => { const tarde = Math.max(0, x.currentTime - e.fin), d = e.d; buf.copyWithin(0, paso); for (let i = 0; i < paso; i++) { let s = 0; for (let j = 0; j < k; j++) s += d[i * k + j]; buf[4096 - paso + i] = s / k; } cada({ buf, tarde }); };
-      return { x, sr, paso, salto: paso / sr, fuerza: () => { let q = 0; for (const v of buf) q += v * v; return Math.sqrt(q / 4096); }, picos: () => M.picos(M.espectro(buf, 0, 4096), sr / 4096), cierra() { sp.port.onmessage = null; src.disconnect(); lp.disconnect(); sp.disconnect(); f.getTracks().forEach(t => t.stop()); } };
+      return { x, sr, paso, salto: paso / sr, fuerza: () => { let q = 0; for (const v of buf) q += v * v; return Math.sqrt(q / 4096); }, picos: () => M.picos(M.espectro(buf, 0, 4096), sr / 4096), cierra() { if (abierto) { abierto = false; App.oyendo--; } sp.port.onmessage = null; src.disconnect(); lp.disconnect(); sp.disconnect(); f.getTracks().forEach(t => t.stop()); } };
     }
   };
   /* Acordes [{n, i, f}] como se comparten: [[segundo, acorde], ...]. */
@@ -368,10 +369,10 @@
   /* ---------- Ajustes: Spotify ---------- */
   const ajAntes = P.ajustes;
   P.ajustes = function () {
-    ajAntes(); const h = document.createElement('section'); $('h1').after(h); const si = Spotify.conectado(), local = location.hostname === 'localhost';
+    ajAntes(); const h = document.createElement('section'); ($('.cuenta') || $('h1')).after(h); const si = Spotify.conectado(), local = location.hostname === 'localhost';
     h.innerHTML = `<h2>Spotify</h2>` + (si ? `<ul class="lista"><li><span class="renglon"><strong>Connected</strong><button class="enlace" data-sal>Disconnect</button></span></li></ul><p class="pienota">The app sees what’s playing and can play, pause and seek.</p>` : !Spotify.posible() ? `<div class="tarjeta"><p>${local ? `Spotify doesn’t accept “localhost”. <a href="${esc(location.href.replace('localhost', '127.0.0.1'))}">Open the app at 127.0.0.1</a>.` : 'Spotify can’t connect to a page opened as a file. On this PC, open “Start on this PC”. On your phone, use the app’s https address.'}</p></div>` : `<div class="tarjeta">${Spotify.DE ? '<p>Follow and control what you play. You need Spotify Premium, and the person who shared this app has to add your Spotify email first.</p><button class="primario" data-entra>Connect Spotify</button><details><summary>Use your own Spotify app</summary>' : ''}<ol><li>Open <a href="https://developer.spotify.com/dashboard" target="_blank" rel="noopener">Spotify’s developer page</a> with your Premium account and create an app. Choose “Web API”.</li><li>As Redirect URI, enter exactly:<br><code>${esc(Spotify.vuelta())}</code> <button data-cop>Copy</button></li><li>Copy the app’s Client ID and paste it here. Never paste the Client Secret; it isn’t needed.</li></ol><form class="fila"><input name="id" value="${esc(Spotify.id() === Spotify.DE ? '' : Spotify.id())}" placeholder="Client ID" aria-label="Spotify Client ID" autocomplete="off" required pattern="\\s*[0-9a-fA-F]{32}\\s*" title="32 letters and numbers"><button ${Spotify.DE ? '' : 'class="primario"'}>Connect${Spotify.DE ? '' : ' Spotify'}</button></form>${Spotify.DE ? '</details>' : ''}</div>`);
     const en = $('[data-entra]', h); if (en) en.onclick = () => Spotify.entrar(Spotify.DE); const s = $('[data-sal]'), cp = $('[data-cop]'), f = $('form', h); if (s) s.onclick = () => { Spotify.salir(); P.ajustes(); }; if (cp) cp.onclick = () => navigator.clipboard.writeText(Spotify.vuelta()).then(() => avisar('Address copied.'), () => avisar('Select the address and copy it by hand.')); if (f) f.onsubmit = e => { e.preventDefault(); Spotify.entrar(f.elements.id.value); };
   };
 
-  (async () => { const m = await Spotify.recibir(); App.iniciar(); if (m) avisar(m); if ('serviceWorker' in navigator && Spotify.posible()) navigator.serviceWorker.register('sw.js').catch(() => { }); })();
+  (async () => { await Cuenta.recibir(); const m = await Spotify.recibir(); App.iniciar(); if (m) avisar(m); if ('serviceWorker' in navigator && Spotify.posible()) navigator.serviceWorker.register('sw.js').catch(() => { }); })();
 })();

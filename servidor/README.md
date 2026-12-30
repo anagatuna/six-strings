@@ -27,3 +27,13 @@ Con `npx wrangler d1 execute six-strings-songs --remote --command "..."`:
 - Ver lo nuevo: `SELECT id, t, a, tipo, fecha FROM versiones WHERE revisada = 0 AND oculta = 0 ORDER BY id DESC LIMIT 50`
 - Dar por buena: `UPDATE versiones SET revisada = 1 WHERE id = N`
 - Deshacer (vuelve la anterior): `UPDATE versiones SET oculta = 1 WHERE id = N`
+
+## Cuentas
+
+Se entra con Google (sin clave secreta: la app recibe un `id_token` y el servidor comprueba la firma). El código del grupo sirve de invitación al crear la cuenta.
+
+1. `cuentas.sql` se corre una sola vez, antes de publicar el servidor: `npx wrangler d1 execute six-strings-songs --remote --file cuentas.sql`.
+2. El Client ID de Google (no es secreto) va en `GOOGLE_ID` de `wrangler.toml` y en `ID` de `cuenta.js`. Vacío: la app funciona sin cuentas.
+3. Quitar el acceso a alguien: `UPDATE usuarios SET activo = 0 WHERE id = …`.
+
+Pruebas: `node google-falso.mjs`, luego `npx wrangler dev --port 8787 --var GOOGLE_ID:prueba --var GOOGLE_CERTS:http://127.0.0.1:8799/c` y `node prueba-cuentas.mjs`. En la app, en 127.0.0.1, `localStorage['seis-cuerdas-prueba'] = '{"id":"prueba","url":"http://127.0.0.1:8787","google":"http://127.0.0.1:8799/auth"}'`.
