@@ -1,0 +1,13 @@
+name = "six-strings-songs"
+main = "src/index.js"
+compatibility_date = "2026-04-01"
+send_metrics = false
+preview_urls = false
+
+[vars]
+ORIGENES = "https://anagatuna.github.io"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "six-strings-songs"
+database_id = "3c7dc964-8bf0-431b-b8e7-c9355f448477"

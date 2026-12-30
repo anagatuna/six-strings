@@ -16,4 +16,7 @@ Lessons and practice are read aloud (recordings in voces.bin; run node herramien
 SPOTIFY
 Follow the steps in Settings. Each address (PC and phone) must be added as a Redirect URI.
 
+SONGS WITH FRIENDS
+Optional. A small server (folder servidor) shares chords, timing, capo and strumming. It is off while url is empty in grupo.js.
+
 Songs and progress are stored in each browser. Use Settings > Save backup to move them (audio files aren't included).
