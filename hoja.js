@@ -191,12 +191,11 @@
     $$('[data-modo]').forEach(b => b.onclick = () => modo(!!b.dataset.modo)); document.addEventListener('mic', miraMic);
 
     /* Ritmo: el patrón se ve, se oye y se cambia de velocidad sin salir de la canción. */
-    const ritmo = $('.ritmo'), bpm = () => c.bpm || (c.ritmoG && c.ritmoG.bpm) || sabida.bpm || 90; let toques = [];
+    const ritmo = $('.ritmo'), bpm = () => c.bpm || (c.ritmoG && c.ritmoG.bpm) || (sabida.ritmo && sabida.ritmo.bpm) || sabida.bpm || 90; let toques = [];
     const callaR = () => { if (!pulsoR) return; pulsoR.parar(); pulsoR = null; $$('.golpe8 .ya').forEach(x => x.classList.remove('ya')); botonR(false); };
     const botonR = si => $$('[data-sr]').forEach(b => { b.innerHTML = ICO[+si]; b.setAttribute('aria-label', si ? 'Stop the strumming' : 'Hear the strumming'); });
     const flechas = p => `<div class="golpe8">${[...p.p].map((q, i) => `<div class="${q === '-' ? 'no' : ''}" aria-label="${q === 'A' ? 'down' : q === 'U' ? 'up' : 'don’t play'}"><svg viewBox="0 0 24 24">${q === '-' ? '' : `<path d="${q === 'A' ? 'M12 4v16M6 14l6 6 6-6' : 'M12 20V4M6 10l6-6 6 6'}"/>`}</svg><span>${i % 2 ? '&' : i / 2 + 1}</span></div>`).join('')}</div>`;
-    if (sabida.ritmo && !c.ritmoV) { delete c.patron; delete c.bpm; c.ritmoV = 1; } // lo elegido antes de conocer el ritmo de la canción
-    const delG = () => { const p = c.ritmoG && c.ritmoG.p, q = Datos.PATRONES.find(x => x.p === p); return p ? [{ id: 'grupo', n: 'From your friends', p, nota: q ? q.nota : 'Shared by your friends.' }] : []; }, patrones = () => [...delG(), ...(sabida.ritmo ? [{ id: 'cancion', n: c.t, ...sabida.ritmo }] : []), ...Datos.PATRONES], patron = () => { const l = patrones(); return l.find(x => x.id === c.patron) || l[0]; };
+    const delG = () => { const p = c.ritmoG && c.ritmoG.p, q = Datos.PATRONES.find(x => x.p === p); return p ? [{ id: 'grupo', n: 'From your friends', p, nota: q ? q.nota : 'Shared by your friends.' }] : []; }, patrones = () => [...delG(), ...(sabida.ritmo ? [{ id: 'cancion', n: sabida.ritmo.sug ? 'Suggested' : c.t, ...sabida.ritmo }] : []), ...Datos.PATRONES], patron = () => { const l = patrones(); return l.find(x => x.id === c.patron) || l[0]; };
     function tocaR() {
       if (pulsoR) return callaR(); if (capta || abriendo) return; if (!au.paused) au.pause(); const p = patron(); botonR(true);
       pulsoR = S.pulso(bpm(), 2, (k, t) => { const i = k % 8, q = p.p[i], n = deAhora ? deAhora.v : formas[0] || 'Em'; if (i % 2 === 0) S.clic(t, i === 0); if (q !== '-') S.rasguear(n, t, q === 'U', capo()); }, k => $$('.golpe8').forEach(g => [...g.children].forEach((d, i) => d.classList.toggle('ya', i === k % 8))));
