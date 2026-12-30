@@ -121,6 +121,16 @@
   };
 
   /* Lo recién oído entre a y b sustituye a lo anterior de ese tramo; el resto se conserva. */
+  /* Dónde empieza en la canción lo que se va leyendo. Los bloques llegan seguidos: cada uno da su estimación y manda la del medio.
+     Si las últimas se apartan de verdad (se adelantó la canción, se trabó Spotify), dice cuántos bloques pertenecen ya a otro tramo. */
+  H.reloj = function (salto) {
+    let l = []; const medio = x => [...x].sort((a, b) => a - b)[x.length >> 1];
+    return ahora => {
+      l.push(ahora - l.length * salto); let ini = medio(l); const corte = Math.abs(medio(l.slice(-9)) - ini) > 1 ? 5 : l.length > 240 && Math.abs(medio(l.slice(-60)) - ini) > 0.25 ? 31 : 0;
+      if (corte) { const b = l.length - corte; l = l.slice(-corte).map(v => v + b * salto); ini = medio(l); }
+      return { ini, corte };
+    };
+  };
   H.mezclar = function (viejos, nuevos, a, b) {
     const o = []; (viejos || []).forEach(s => { if (s.i < a) o.push({ ...s, f: Math.min(s.f, a) }); if (s.f > b) o.push({ ...s, i: Math.max(s.i, b) }); });
     return [...o, ...nuevos].filter(s => s.f - s.i > 0.2).sort((x, y) => x.i - y.i);
