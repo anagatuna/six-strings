@@ -9,7 +9,7 @@ assert.equal(acuerdo(S, S, 100), 1); assert.ok(acuerdo(S, M, 100) < .1); assert.
 { const f = (id, dur, segs = '[]') => ({ id, dur, segs }), v = (l, d) => cercanas(l, d).map(x => x.id).join(); assert.equal(v([f(1, 175)], 169.3), '1'); assert.equal(v([f(1, 175), f(2, 169)], 169.3), '2'); assert.equal(v([f(1, 175), f(2, 163), f(3, 176)], 170), '1,3'); assert.equal(v([f(1, 175), f(4, 169, null)], 169.3), '1,4'); assert.equal(v([], 100), ''); }
 assert.deepEqual((await da()).slice(0, 3), [200, null, O]);
 assert.equal((await pon({}, 'mala'))[0], 403); assert.equal((await pon({}, ''))[0], 403); assert.equal((await pon('{'))[0], 400); assert.equal((await pon('x'.repeat(70000)))[0], 413);
-for (const m of [{ segs: [[0, '<img>'], [1, 'C']] }, { segs: [[5, 'C'], [1, 'G']] }, { segs: null }, { capo: 1.5 }, { patron: 'XX' }, { bpm: 999 }, { aparato: 'a' }, { dur: '100' }, { t: '' }, { tipo: 'oido' }]) assert.equal((await pon(m))[0], 400, JSON.stringify(m));
+for (const m of [{ segs: [[0, '<img>'], [1, 'C']] }, { segs: [[5, 'C'], [1, 'G']] }, { segs: null }, { capo: 1.5 }, { capo: -5 }, { patron: 'XX' }, { bpm: 999 }, { aparato: 'a' }, { dur: '100' }, { t: '' }, { tipo: 'oido' }]) assert.equal((await pon(m))[0], 400, JSON.stringify(m));
 assert.equal((await pon({}))[0], 201); let r = (await da())[1]; assert.equal(r.estado, 'nueva'); assert.deepEqual(r.segs, S); assert.equal((await da(T, 'Ana', 110))[1], null); assert.deepEqual((await da(T, 'Ana', 94))[1].segs, S, 'otra duración de la misma grabación');
 await pon({}); assert.equal((await da())[1].estado, 'nueva', 'el mismo aparato no cuenta dos veces');
 await pon({ aparato: ap(2), segs: M }); assert.equal((await da())[1].estado, 'dudosa');

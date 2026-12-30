@@ -33,7 +33,8 @@ export function valida(b) {
   if (!b || typeof b !== 'object') return 'Bad data'; const { t, a, dur, tipo, segs, capo, bpm, patron, aparato } = b;
   if (typeof t !== 'string' || typeof a !== 'string' || t.length > 200 || a.length > 200 || !clave(t, a)) return 'Bad title or artist';
   if (!num(dur, 20, 1800)) return 'Bad length'; if (tipo !== 'directo' && tipo !== 'mano') return 'Bad type'; // 'oido' (micrófono) ya no se acepta
-  if (!Number.isInteger(capo) || !num(capo, 0, 11)) return 'Bad capo'; if (bpm != null && (!Number.isInteger(bpm) || !num(bpm, 40, 200))) return 'Bad tempo'; if (patron != null && (typeof patron !== 'string' || !/^[AU-]{8}$/.test(patron) || !/[AU]/.test(patron))) return 'Bad pattern';
+  if (!Number.isInteger(capo) || !num(capo, -4, 11)) return 'Bad capo'; // negativo: la guitarra afinada más abajo
+  if (bpm != null && (!Number.isInteger(bpm) || !num(bpm, 40, 200))) return 'Bad tempo'; if (patron != null && (typeof patron !== 'string' || !/^[AU-]{8}$/.test(patron) || !/[AU]/.test(patron))) return 'Bad pattern';
   if (typeof aparato !== 'string' || !/^[0-9a-f]{16}$/.test(aparato)) return 'Bad device';
   if (segs == null) return patron || bpm ? null : 'Nothing to save';
   if (!Array.isArray(segs) || segs.length < 2 || segs.length > 1500) return 'Bad chords'; let u = -1;
