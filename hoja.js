@@ -65,10 +65,36 @@
     if (Grupo.canciones.ya) pinta(Grupo.canciones.ya); const l = await Grupo.canciones(); if (l && o.isConnected) pinta(l);
   }
 
+  /* ---------- El sonido de la computadora ---------- */
+  App.ponLetra = ponLetra;
+  App.oidoPC = {
+    puede: () => !!(navigator.mediaDevices && navigator.mediaDevices.getDisplayMedia) && !S.soloUno() && !/Android|Mobile/.test(navigator.userAgent),
+    /* Pide compartir el sonido. Devuelve el flujo, o null después de avisar. */
+    async pide() {
+      let f; S.ctx();
+      try { f = await navigator.mediaDevices.getDisplayMedia({ video: { displaySurface: 'monitor', frameRate: 1 }, audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false, suppressLocalAudioPlayback: false }, systemAudio: 'include', monitorTypeSurfaces: 'include' }); } catch (e) { avisar(e.name === 'NotAllowedError' ? 'Nothing was shared, so nothing was read.' : 'This browser can’t share the computer’s sound. Use Chrome or Edge.'); return null; }
+      const cerrar = () => f.getTracks().forEach(x => x.stop()); if (!f.getAudioTracks().length) { cerrar(); avisar('It was shared without sound. Try again and turn on “share system audio”.'); return null; }
+      try { if (!S.ctx().lector) { await S.ctx().audioWorklet.addModule('lector.js'); S.ctx().lector = true; } } catch (e) { cerrar(); avisar('The reader couldn’t start. Reload the page and try again.'); return null; }
+      return f;
+    },
+    /* Llama a cada({ d, buf, tarde }) con cada bloque; buf son las últimas 4096 muestras y tarde, cuánto hace que sonó. */
+    escucha(f, cada) {
+      const x = S.ctx(), src = x.createMediaStreamSource(f), lp = x.createBiquadFilter(), k = Math.max(1, Math.min(16, 2 ** Math.round(Math.log2(x.sampleRate / 11025)))) /* potencia de 2: a 96 o 192 kHz también salen 1024 muestras justas */, sp = new AudioWorkletNode(x, 'lector', { numberOfInputs: 1, numberOfOutputs: 1, channelCount: 1, channelCountMode: 'explicit', processorOptions: { n: 1024 * k } }), g = x.createGain(); lp.frequency.value = 3500; g.gain.value = 0; src.connect(lp); lp.connect(sp); sp.connect(g); g.connect(x.destination);
+      const paso = 1024, sr = x.sampleRate / k, buf = new Float32Array(4096);
+      sp.port.onmessage = ({ data: e }) => { const tarde = Math.max(0, x.currentTime - e.fin), d = e.d; buf.copyWithin(0, paso); for (let i = 0; i < paso; i++) { let s = 0; for (let j = 0; j < k; j++) s += d[i * k + j]; buf[4096 - paso + i] = s / k; } cada({ buf, tarde }); };
+      return { x, sr, paso, salto: paso / sr, fuerza: () => { let q = 0; for (const v of buf) q += v * v; return Math.sqrt(q / 4096); }, picos: () => M.picos(M.espectro(buf, 0, 4096), sr / 4096), cierra() { sp.port.onmessage = null; src.disconnect(); lp.disconnect(); sp.disconnect(); f.getTracks().forEach(t => t.stop()); } };
+    }
+  };
+  /* Acordes [{n, i, f}] como se comparten: [[segundo, acorde], ...]. */
+  App.pares = (q, dur, desfase) => {
+    const o = [], pon = (s, n) => { s = Math.round(Math.max(0, Math.min(dur, s - desfase)) * 10) / 10; while (o.length && o[o.length - 1][0] === s) o.pop(); if (!o.length || o[o.length - 1][1] !== n) o.push([s, n]); };
+    q.forEach((z, k) => { if (k ? z.i - q[k - 1].f > 0.3 : z.i > 0.3) pon(k ? q[k - 1].f : 0, 'N'); pon(z.i, z.n); }); return o.length > 1 ? o : null;
+  };
+
   /* ---------- La hoja ---------- */
   App.verHoja = function (c) {
-    let au, url, ver = c.verElegida ? c.ver : 'original', editar = false, sel = null, act = -1, linAct = -1, bucle = null, vivo = true, ts = [], vs = [], marcando = -1, pantalla = null;
-    const salvar = () => Biblio.guardar(c).catch(() => avisar('The change wasn’t saved.'));
+    let au, url, ver = c.verElegida ? c.ver : 'original', editar = false, sel = null, act = -1, linAct = -1, bucle = null, vivo = true, ts = [], vs = [], marcando = -1, pantalla = null, capta = null;
+    const salvar = () => capta ? Promise.resolve() : Biblio.guardar(c).catch(() => avisar('The change wasn’t saved.'));
     c.fecha = Date.now(); salvar(); c.lineas.forEach(l => l.ac = l.ac || []); c.desfase = c.desfase || 0;
     if (!c.solo) { const s = Datos.conocida(c.t, c.ar); if (s) c.solo = { x: s.x, capo: s.capo }; }
     /* Acordes que ya trae la app, con su momento. No tocan una hoja pegada ni lo corregido a mano. */
@@ -76,6 +102,8 @@
     if (lista && !c.tocada && !escrita && c.trae !== lista.v) { c.oidos = lista.segs.map(q => ({ ...q })); c.lineas = H.colocar(c.oidos, c.lineas.filter(l => l.x).map(l => ({ s: l.s, x: l.x })), c.dur); c.det = 2; c.trae = lista.v; c.solo = { x: lista.x, capo: lista.capo }; c.oidoCon = lista.x + '/' + lista.capo; c.capoManual = null; c.capoHoja = lista.capo; salvar(); }
     /* Lo leído antes de que la app limpiara los acordes se limpia una vez. */
     if (c.fuente === 'directo' && c.oidos && !c.tocada && !c.solo && !c.limpia) { c.oidos = M.limpiar(c.oidos); c.lineas = H.colocar(c.oidos, c.lineas.filter(l => l.x).map(l => ({ s: l.s, x: l.x })), c.dur); c.limpia = 1; salvar(); }
+    /* Restos de lecturas a medias de versiones anteriores: se quitan para poder leer la canción de nuevo. */
+    if (c.fuente === 'trozo' || c.fuente === 'parcial') { c.oidos = null; c.lineas = c.lineas.filter(l => l.x).map(l => ({ s: l.s, x: l.x, ac: [] })); c.capoManual = null; delete c.fuente; salvar(); }
     let esp = null, sinCapo = false; /* esp: modo «Wait for me», sin Spotify; la canción avanza con lo que oye el micrófono */
     let sigue = null, deAhora = null, formas = [], pulsoR = null, tramos = []; const suenan = () => c.solo ? H.lista(c.solo.x).map(n => M.transponer(n, c.solo.capo)) : null, marca = () => c.solo ? c.solo.x + '/' + c.solo.capo : '', capoBase = () => c.solo ? c.solo.capo : 0;
     if (c.audio) { url = URL.createObjectURL(c.audio); au = new Audio(url); au.preservesPitch = true; }
@@ -97,7 +125,7 @@
       <div class="atril"><div class="edita" hidden></div><div class="golpes-b"></div><div class="espera" hidden><p class="oido" aria-live="polite"></p><button data-micw>Turn on microphone</button></div><div class="dos-ac"><div class="estado" aria-live="polite"></div><div class="ya-ac" role="button" tabindex="0"><div class="dg"></div><b></b></div><div class="sig-ac" role="button" tabindex="0"><div class="dg2"></div><div><small>Next</small><b></b><progress max="1" value="0" aria-hidden="true"></progress><small class="luego"></small></div></div><button class="primario play" aria-label="Play"></button></div><div class="tl"><span></span><input type="range" min="0" max="${c.dur}" step="0.1" value="0" aria-label="Position"><span>${mmss(c.dur)}</span></div></div>`;
     const atril = $('.atril'), texto = $('.texto');
 
-    const sabida = Datos.conocida(c.t, c.ar) || {}, UG = () => sabida.ug ? 'https://tabs.ultimate-guitar.com/tab/sabrina-carpenter/' + sabida.ug : 'https://www.ultimate-guitar.com/search.php?search_type=title&value=' + encodeURIComponent(`${c.t} ${c.ar || ''}`.trim()); let capta = null, abriendo = false, nivel = 0, oye = true, puesto = '';
+    const sabida = Datos.conocida(c.t, c.ar) || {}, UG = () => sabida.ug ? 'https://tabs.ultimate-guitar.com/tab/sabrina-carpenter/' + sabida.ug : 'https://www.ultimate-guitar.com/search.php?search_type=title&value=' + encodeURIComponent(`${c.t} ${c.ar || ''}`.trim()); let abriendo = false, nivel = 0, oye = true, puesto = '';
     /* Abajo siempre se ve si la app está escuchando o qué falta para que lo haga. */
     function pintaEstado() {
       const o = $('.estado'), k = ts.length ? '' : capta ? (oye ? 'oye' : 'nada') : abriendo ? 'abre' : 'falta'; if (!o) return;
@@ -244,7 +272,7 @@
     const oidos = segs => { if (!segs.some(s => s.n !== 'N')) return avisar('No clear chords were heard. Turn the volume up and try again.'); c.lineas = H.colocar(segs, c.lineas, c.dur); c.capoManual = null; c.capoHoja = capoBase(); c.oidoCon = marca(); c.oidos = null; c.fuente = 'directo'; salvar(); panel.hidden = true; pintar(); comparteSola(); avisar('Chords added. They’re an estimate: tap Edit to fix any.'); };
     async function leerAudio() { try { let sg = c.det === 2 && !c.solo && !c.oidoCon ? c.segs : null; if (!sg) { avisar('Reading the audio…'); const b = await S.ctx().decodeAudioData(await c.audio.arrayBuffer()), oc = new OfflineAudioContext(1, Math.ceil(b.duration * 11025), 11025), s = oc.createBufferSource(); s.buffer = b; s.connect(oc.destination); s.start(); sg = (await M.analizarAudio((await oc.startRendering()).getChannelData(0), 11025, null, suenan())).segs; c.segs = sg; c.det = 2; } oidos(sg); } catch (x) { console.error(x); avisar('That audio couldn’t be read.'); } }
     /* Los acordes se leen en una computadora, del sonido directo. Con el micrófono salían mal, así que el teléfono solo los recibe. */
-    const enPC = () => !!(navigator.mediaDevices && navigator.mediaDevices.getDisplayMedia) && !S.soloUno() && !/Android|Mobile/.test(navigator.userAgent);
+    const enPC = App.oidoPC.puede;
     const leer = () => { if (capta || abriendo) return; if (c.audio) return leerAudio(); enPC() ? guiaPC() : guiaTel(); };
     const cabeza = t => `<div class="cabp"><h2>${t}</h2><button class="enlace" data-cierra>Done</button></div>`, hojaP = '<section><h3>Or paste a chord sheet</h3><button data-hojap>Paste a chord sheet</button></section>';
     const ligaGuia = () => { $('[data-cierra]', panel).onclick = () => panel.close(); $('[data-hojap]', panel).onclick = () => abrirPanel(true); };
@@ -254,7 +282,7 @@
       ligaGuia(); $('[data-copia]', panel).onclick = () => navigator.clipboard.writeText(u).then(() => avisar('Address copied.'), () => avisar('Couldn’t copy it.')); panel.hidden = false;
     }
     async function guiaPC() {
-      const pon = (h, listo) => { panel.innerHTML = `${cabeza('Read the song')}<section><ol><li>${h}</li><li>Tap Start, choose <strong>Entire screen</strong> and turn on <strong>share system audio</strong>.</li><li>${au.remoto ? 'Don’t play anything else until the song ends.' : 'Then play the song from the beginning, and nothing else.'}</li></ol><button class="primario" data-ya ${listo ? '' : 'disabled'}>Start</button><p class="suave">Only the sound is read. Nothing is recorded, and the picture isn’t used.</p></section>${hojaP}`; ligaGuia(); };
+      const pon = (h, listo) => { panel.innerHTML = `${cabeza('Read the song')}<section><ol><li>${h}</li><li>Tap Start, choose <strong>Entire screen</strong> and turn on <strong>share system audio</strong>.</li><li>${au.remoto ? 'Don’t play anything else or leave this page until the song ends.' : 'Then play the song from the beginning, and nothing else.'}</li></ol><button class="primario" data-ya ${listo ? '' : 'disabled'}>Start</button><p class="suave">Only the sound is read. Nothing is recorded, and the picture isn’t used.</p></section>${hojaP}`; ligaGuia(); };
       if (!au.remoto) { pon('Get the song ready on this computer, paused at the beginning.', true); $('[data-ya]', panel).onclick = () => oir(); panel.hidden = false; return; }
       pon('Looking for Spotify on this computer…'); panel.hidden = false; let l = [], mal = '';
       try { l = (await Spotify.equipos()).filter(d => /computer/i.test(d.type)); } catch (x) { mal = x.message; }
@@ -266,35 +294,35 @@
       if (capta || abriendo) return; if (esp) modo(false); abriendo = true; pintaEstado(); try { await abre(eq); } finally { abriendo = false; if (vivo) pintaEstado(); }
     }
     async function abre(eq) {
-      const est = $('.escucha'); let f; S.ctx();
-      try { f = await navigator.mediaDevices.getDisplayMedia({ video: { displaySurface: 'monitor', frameRate: 1 }, audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false, suppressLocalAudioPlayback: false }, systemAudio: 'include', monitorTypeSurfaces: 'include' }); } catch (e) { return avisar(e.name === 'NotAllowedError' ? 'Nothing was shared, so the song wasn’t read.' : 'This browser can’t share the computer’s sound. Use Chrome or Edge.'); }
-      const cerrar = () => f.getTracks().forEach(x => x.stop()); if (!f.getAudioTracks().length) { cerrar(); return avisar('It was shared without sound. Try again and turn on “share system audio”.'); }
-      try { if (!S.ctx().lector) { await S.ctx().audioWorklet.addModule('lector.js'); S.ctx().lector = true; } } catch (e) { cerrar(); return avisar('The reader couldn’t start. Reload the page and try again.'); }
-      if (!vivo) return cerrar();
-      /* Si no se lee entera, vuelve lo que había. */
-      const propia = c.fuente === 'directo' || c.fuente === 'trozo', antes = ts.length && c.fuente !== 'trozo' ? JSON.stringify({ oidos: c.oidos, lineas: c.lineas, det: c.det, oidoCon: c.oidoCon, capoManual: c.capoManual, capoHoja: c.capoHoja, fuente: c.fuente }) : null;
-      const x = S.ctx(), src = x.createMediaStreamSource(f), lp = x.createBiquadFilter(), k = Math.max(1, Math.min(16, 2 ** Math.round(Math.log2(x.sampleRate / 11025)))) /* potencia de 2: a 96 o 192 kHz también salen 1024 muestras justas */, sp = new AudioWorkletNode(x, 'lector', { numberOfInputs: 1, numberOfOutputs: 1, channelCount: 1, channelCountMode: 'explicit', processorOptions: { n: 1024 * k } }), g = x.createGain(); lp.frequency.value = 3500; g.gain.value = 0; src.connect(lp); lp.connect(sp); sp.connect(g); g.connect(x.destination);
-      const sr = x.sampleRate / k, paso = 1024, salto = paso / sr, buf = new Float32Array(4096), letra = c.lineas.filter(l => l.x).map(l => ({ s: l.s, x: l.x })); if (c.det !== 2) { c.oidos = null; c.det = 2; c.capoManual = null; c.capoHoja = capoBase(); } if ((c.oidoCon || '') !== marca()) { c.oidos = null; c.capoManual = null; c.capoHoja = capoBase(); if (c.solo) ver = c.ver = 'original'; } c.oidoCon = marca(); tramos = [];
-      let vino = performance.now(), cu = [], en = [], ini = null, reloj = H.reloj(salto), ult = 0, callado = 0, calla = 0, quieto = 0, hay = !!ts.length, oyo = false;
+      const est = $('.escucha'), f = await App.oidoPC.pide(); if (!f) return; if (!vivo) return f.getTracks().forEach(x => x.stop());
+      /* Solo se guarda la canción entera. Si no se termina, vuelve lo que había; si no había nada, queda lista para leerla otra vez. */
+      const habia = ts.length > 0, antes = JSON.stringify(habia ? { oidos: c.oidos, lineas: c.lineas, det: c.det, oidoCon: c.oidoCon, capoManual: c.capoManual, capoHoja: c.capoHoja, fuente: c.fuente } : { oidos: null, lineas: c.lineas.filter(l => l.x).map(l => ({ s: l.s, x: l.x, ac: [] })), det: 2, oidoCon: marca(), capoManual: null, capoHoja: capoBase() });
+      let oido; const letra = c.lineas.filter(l => l.x).map(l => ({ s: l.s, x: l.x })); if (c.det !== 2) { c.oidos = null; c.det = 2; c.capoManual = null; c.capoHoja = capoBase(); } if ((c.oidoCon || '') !== marca()) { c.oidos = null; c.capoManual = null; c.capoHoja = capoBase(); if (c.solo) ver = c.ver = 'original'; } c.oidoCon = marca(); tramos = [];
+      let vino = performance.now(), cu = [], en = [], ini = null, reloj = null, salto = 0, ult = 0, callado = 0, calla = 0, quieto = 0, hay = habia, oyo = false;
       const LEE = 'Reading the song. Don’t play anything else until it ends.'; est.hidden = false; est.innerHTML = `<span>${au.remoto ? LEE : 'Ready. Play the song from the beginning.'}</span><button data-fin>Stop</button>`; const dice = q => $('span', est).textContent = q;
       /* Coloca lo oído hasta ahora; la canción se puede ir siguiendo mientras tanto. */
-      const poner = () => { if (cu.length < 30) return false; const r = M.analizar(cu, en, salto, suenan()).segs.map(s => ({ n: s.n, i: Math.max(0, s.i + ini), f: s.f + ini })); if (!r.some(s => s.n !== 'N')) return false; c.oidos = H.mezclar(oyo || propia ? c.oidos : null, r, ini, ini + cu.length * salto); oyo = true; c.lineas = H.colocar(c.oidos, letra, c.dur); if (!hay) { c.capoManual = null; c.capoHoja = capoBase(); hay = true; } if (vivo) pintar(); return true; };
+      const poner = () => { if (cu.length < 30) return false; const r = M.analizar(cu, en, salto, suenan()).segs.map(s => ({ n: s.n, i: Math.max(0, s.i + ini), f: s.f + ini })); if (!r.some(s => s.n !== 'N')) return false; c.oidos = H.mezclar(oyo ? c.oidos : null, r, ini, ini + cu.length * salto); oyo = true; c.lineas = H.colocar(c.oidos, letra, c.dur); if (!hay) { c.capoManual = null; c.capoHoja = capoBase(); hay = true; } if (vivo) pintar(); return true; };
       /* Si se deja de compartir el sonido hay que decirlo, no seguir en «Reading». */
-      const vigia = setInterval(() => { const pi = f.getAudioTracks()[0]; if (pi && pi.readyState === 'live' && (document.hidden || au.paused)) { vino = performance.now(); return; } if (performance.now() - vino < 2500) { if (x.state !== 'running') S.ctx(); return; } capta(true); }, 1000);
-      sp.port.onmessage = ({ data: e }) => { if (!capta) return; const tarde = Math.max(0, x.currentTime - e.fin); // cuánto hace que sonó este bloque
+      const vigia = setInterval(() => { const pi = f.getAudioTracks()[0]; if (pi && pi.readyState === 'live' && (document.hidden || au.paused)) { vino = performance.now(); return; } if (performance.now() - vino < 2500) { if (oido.x.state !== 'running') S.ctx(); return; } capta(true); }, 1000);
+      oido = App.oidoPC.escucha(f, ({ buf, tarde }) => { if (!capta) return; const paso = oido.paso, sr = oido.sr;
         const pi = f.getAudioTracks()[0]; if (!pi || pi.readyState === 'live') vino = performance.now();
-        const d = e.d; buf.copyWithin(0, paso); for (let i = 0; i < paso; i++) { let s = 0; for (let j = 0; j < k; j++) s += d[i * k + j]; buf[4096 - paso + i] = s / k; }
         /* Sin Spotify conectado, el reloj arranca solo con el primer sonido después de un silencio. */
         if (!au.remoto && au.paused && !cu.length) { let v = 0; for (let i = 4096 - paso; i < 4096; i++) v += buf[i] * buf[i]; v = Math.sqrt(v / paso); if (v < 5e-5) { if (calla < 4) { calla++; dice('Ready. Play the song from the beginning.'); } } else if (calla >= 4) { au.currentTime = paso / sr + tarde; au.play(); dice(LEE); } else dice('Something is playing. Pause it, then play the song from the beginning.'); }
         if (au.paused) { if (cu.length && !quieto) quieto = performance.now(); if (quieto && performance.now() - quieto > 4000) setTimeout(() => capta && capta(true)); return; } quieto = 0;
-        let q = 0; for (const v of buf) q += v * v; q = Math.sqrt(q / 4096); cu.push(M.picos(M.espectro(buf, 0, 4096), sr / 4096)); en.push(q);
+        const q = oido.fuerza(); cu.push(oido.picos()); en.push(q);
         const r = reloj(t() - tarde - 2048 / sr); if (r.corte) { const a = cu.splice(-r.corte), b = en.splice(-r.corte); poner(); if (cu.length >= 30) tramos.push({ cu, en, ini, salto }); cu = a; en = b; } ini = r.ini; // saltó a otro punto: empieza un tramo nuevo
         nivel = nivel * 0.6 + q * 0.4;
         if (q < 2e-5) { if (++callado === 60) oye = false, dice('No sound is arriving. Check that Spotify is playing on this computer and that “share system audio” was on.'); } else { if (callado >= 60) oye = true, dice(LEE); callado = 0; }
         if (performance.now() - ult > 5000 && !editar) { ult = performance.now(); setTimeout(() => capta && poner()); }
         if (au.currentTime > c.dur - 0.6) setTimeout(() => capta && capta(true));
+      }); salto = oido.salto; reloj = H.reloj(salto);
+      capta = avisa => {
+        clearInterval(vigia); oido.cierra(); est.hidden = true; poner(); capta = null; if (cu.length >= 30) tramos.push({ cu, en, ini, salto });
+        const sg = new Set(); let fin = 0; tramos.forEach(q => { fin = Math.max(fin, q.ini + q.cu.length * q.salto); for (let k = 0; k < q.cu.length; k++) if (q.cu[k].length) sg.add(Math.floor(q.ini + k * q.salto)); });
+        const entera = oyo && sg.size >= c.dur * 0.8 && fin > c.dur - 8; if (entera) c.fuente = 'directo'; else { const v = JSON.parse(antes); for (const k of ['oidos', 'lineas', 'det', 'oidoCon', 'capoManual', 'capoHoja', 'fuente']) c[k] = v[k]; }
+        salvar(); if (entera) comparteSola(); if (vivo) pintar(); if (!avisa && vivo) return;
+        avisar(entera ? 'Chords saved. Tap Edit chords to fix any.' : !oyo ? 'No chords were read. Check the sound and try again.' : habia ? 'The song didn’t finish, so your chords stay as they were.' : 'The song didn’t finish, so nothing was saved. Read it again from the beginning.');
       };
-      capta = avisa => { clearInterval(vigia); sp.port.onmessage = null; src.disconnect(); lp.disconnect(); sp.disconnect(); cerrar(); capta = null; est.hidden = true; poner(); if (cu.length >= 30) tramos.push({ cu, en, ini, salto }); let entera = false; if (oyo) { const sg = new Set(); tramos.forEach(q => { for (let k = 0; k < q.cu.length; k++) if (q.cu[k].length) sg.add(Math.floor(q.ini + k * q.salto)); }); entera = sg.size >= c.dur * 0.8 || (propia && c.fuente === 'directo'); if (entera) c.fuente = 'directo'; else if (antes) { const v = JSON.parse(antes); for (const k of ['oidos', 'lineas', 'det', 'oidoCon', 'capoManual', 'capoHoja', 'fuente']) c[k] = v[k]; } else c.fuente = 'trozo'; } if (oyo) salvar(); if (entera) comparteSola(); if (!vivo) return; pintar(); if (avisa) avisar(entera ? 'Chords saved. Tap Edit chords to fix any.' : !oyo ? 'No chords were read. Check the sound and try again.' : antes ? 'The song wasn’t read to the end, so your chords stay as they were.' : 'Only part of the song was read. Read it again to the end.'); };
       oye = true; $('[data-fin]').onclick = () => { capta && capta(true); }; panel.hidden = true; pintar(); ult = performance.now(); scrollTo({ top: 0 });
       if (eq) au.play(eq).catch(() => capta && capta(false));
     }
@@ -303,8 +331,7 @@
     const cubre = () => c.fuente === 'directo'; // lo oído con el micrófono en versiones anteriores ya no se comparte
     function misSegs() {
       if (!ts.length) return null; const mano = aMano(); if (mano ? c.aprox : lista || !cubre()) return null;
-      const q = !mano && c.oidos ? c.oidos : ts.map(a => ({ n: a.n, i: a.s, f: a.f })), o = [], pon = (s, n) => { s = Math.round(Math.max(0, Math.min(c.dur, s - c.desfase)) * 10) / 10; while (o.length && o[o.length - 1][0] === s) o.pop(); if (!o.length || o[o.length - 1][1] !== n) o.push([s, n]); };
-      q.forEach((z, k) => { if (k ? z.i - q[k - 1].f > 0.3 : z.i > 0.3) pon(k ? q[k - 1].f : 0, 'N'); pon(z.i, z.n); }); return o.length > 1 ? o : null;
+      return App.pares(!mano && c.oidos ? c.oidos : ts.map(a => ({ n: a.n, i: a.s, f: a.f })), c.dur, c.desfase);
     }
     const miRitmo = () => { const p = Datos.PATRONES.find(x => x.id === c.patron); return p || c.bpm ? { bpm: c.bpm ? Math.round(c.bpm) : null, patron: p ? p.p : null } : null; };
     const pendiente = () => { const s = misSegs(), r = miRitmo(), a = s && JSON.stringify(s) !== c.dadoS, b = r && JSON.stringify(r) !== c.dadoR; return a || b ? { segs: a ? s : null, ritmo: b ? r : null, mano: aMano() || !a, mala: !!a && !aMano() && H.sospechosa(s, c.dur) } : null; };
@@ -334,7 +361,7 @@
     }
     pintaGolpes(); pintar(); tic(); miraGrupo();
     /* Mientras falten los acordes, se mira si ya llegaron de la computadora. */
-    const espera = setInterval(() => { if (!document.hidden && !capta && (!ts.length || ['trozo', 'parcial', 'oido'].includes(c.fuente)) && !editar) miraGrupo(); }, 12000); App.tocando(() => !au.paused || (!!esp && Mic.activo));
+    const espera = setInterval(() => { if (!document.hidden && !capta && (!ts.length || c.fuente === 'oido') && !editar) miraGrupo(); }, 12000); App.tocando(() => !au.paused || (!!esp && Mic.activo));
     return () => { vivo = false; clearInterval(espera); offE(); document.removeEventListener('mic', miraMic); if (esp) { esp = null; if (Mic.activo) Mic.apagar(); } callaR(); capta && capta(false); bloquea(false); if (au.cerrar) au.cerrar(); else au.pause(); url && URL.revokeObjectURL(url); };
   };
 

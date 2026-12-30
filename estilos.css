@@ -221,3 +221,9 @@ body:has(.hoja) .pestanas { display: none; }
 .baja { margin-top: 14px; } .baja h3 { margin: 0; } .capo .baja { padding: 18px 20px 20px; } .capo .baja .nota { margin: 4px 0 14px; } .capo .baja + .nota:empty { display: none; }
 .seisc { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 6px; max-width: 460px; } .seisc span { background: var(--palido); color: var(--azul); border-radius: 14px; padding: 6px 0 8px; text-align: center; font: 600 19px/1.2 var(--titulo); } .seisc small { display: block; font: 400 12px/1.3 var(--texto); color: var(--suave); }
 .amigos .pista > span:first-child { flex: 1; min-width: 0; overflow-wrap: anywhere; } .amigos .pista > span:nth-child(2) { flex: none; }
+/* Álbumes y playlists */
+.album { max-width: 760px; margin: 0 auto; } .album .res .lista { margin-bottom: 8px; } .album .pista > span:last-child { flex: none; }
+.lista li > a.azul { color: var(--azul); } .pistas .renglon { cursor: default; } .pistas .tit { flex: 1; min-width: 0; } .pistas .niv, .pistas .suave { flex: none; }
+.niv.leyendo, .niv.f-subida, .niv.f-guardada { background: var(--palido); color: var(--azul); } .niv.f-corta, .niv.f-rara { background: #fdecee; color: var(--mal); }
+.album .mando .fila { margin-top: 14px; } .album .mando .primario[data-ya] { width: 100%; min-height: 50px; } .marcha h2 { margin: 2px 0 0; } .marcha [data-van] { margin: 0; }
+.album [hidden] { display: none; } .album .tarjeta h2 { margin-top: 0; } .album .marcha h2 { margin-top: 2px; }
