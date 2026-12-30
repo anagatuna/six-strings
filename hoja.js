@@ -290,7 +290,8 @@
     const pendiente = () => { const s = misSegs(), r = miRitmo(), a = s && JSON.stringify(s) !== c.dadoS, b = r && JSON.stringify(r) !== c.dadoR; return a || b ? { segs: a ? s : null, ritmo: b ? r : null, mano: aMano() || !a, mala: !!a && !aMano() && H.sospechosa(s, c.dur) } : null; };
     async function comparte() {
       const p = pendiente(); if (!p || mandando || !Grupo.dentro() || !c.ar) return; mandando = true;
-      try { const id = await Grupo.manda({ t: c.t, a: c.ar, dur: c.dur, tipo: p.mano ? 'mano' : 'directo', segs: p.segs, capo: c.capoManual != null ? c.capoManual : c.capoHoja || 0, ...(p.ritmo || {}) }); if (p.segs) { c.dadoS = JSON.stringify(p.segs); c.grupoV = id; } if (p.ritmo) c.dadoR = JSON.stringify(p.ritmo); salvar(); return true; }
+      try { const z = p.segs && !p.mano && !c.uri && p.segs[p.segs.length - 1], dur = z && z[1] === 'N' && z[0] > c.dur * 0.8 ? z[0] + 1 : c.dur; // sin Spotify la duración viene de la letra: vale más dónde acabó el sonido
+        const id = await Grupo.manda({ t: c.t, a: c.ar, dur, tipo: p.mano ? 'mano' : 'directo', segs: p.segs, capo: c.capoManual != null ? c.capoManual : c.capoHoja || 0, ...(p.ritmo || {}) }); if (p.segs) { c.dadoS = JSON.stringify(p.segs); c.grupoV = id; } if (p.ritmo) c.dadoR = JSON.stringify(p.ritmo); salvar(); return true; }
       catch (e) { return false; } finally { mandando = false; if (vivo) pintaGrupo(); }
     }
     /* Las lecturas completas y con sentido salen solas; lo cambiado a mano espera al botón. */
