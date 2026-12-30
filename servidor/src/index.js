@@ -12,6 +12,12 @@ export function acuerdo(a, b, dur) {
   return tot ? si / tot : 0;
 }
 /* Manda lo revisado; si no, lo último corregido a mano; si no, la lectura directa que más coincide con las demás; las viejas de micrófono, al final. */
+/* La duración depende de dónde salga (Spotify, la letra, el álbum o el sencillo). Sirven hasta 8 s de diferencia, pero gana la grabación más parecida. */
+export function cercanas(filas, dur) {
+  const con = filas.filter(f => f.segs), base = con.length ? con : filas; if (!base.length) return [];
+  const d = base.reduce((m, f) => Math.abs(f.dur - dur) < Math.abs(m - dur) ? f.dur : m, base[0].dur), centro = Math.abs(d - dur) <= 3 ? dur : d;
+  return filas.filter(f => Math.abs(f.dur - centro) <= 3 || !f.segs);
+}
 export function elegir(filas) {
   const fs = filas.map(f => ({ ...f, segs: f.segs ? JSON.parse(f.segs) : null })).sort((x, y) => y.id - x.id), con = fs.filter(f => f.segs), rit = fs.filter(f => f.patron || f.bpm);
   const cual = con.some(f => f.tipo === 'directo') ? 'directo' : 'oido', vistos = new Set(), oidas = con.filter(f => f.tipo === cual && !vistos.has(f.aparato) && vistos.add(f.aparato));
@@ -48,8 +54,8 @@ export default {
       if (u.pathname !== '/cancion') return di({ error: 'Not found' }, 404);
       if (req.method === 'GET') {
         const k = clave(u.searchParams.get('t'), u.searchParams.get('a')), dur = +u.searchParams.get('dur'); if (!k || !(dur > 0)) return di({ error: 'Bad song' }, 400);
-        const { results } = await env.DB.prepare('SELECT id, dur, tipo, segs, capo, bpm, patron, aparato, revisada FROM versiones WHERE clave = ? AND oculta = 0 AND dur BETWEEN ? AND ? ORDER BY revisada DESC, id DESC LIMIT 30').bind(k, dur - 3, dur + 3).all();
-        return di(elegir(results));
+        const { results } = await env.DB.prepare('SELECT id, dur, tipo, segs, capo, bpm, patron, aparato, revisada FROM versiones WHERE clave = ? AND oculta = 0 AND dur BETWEEN ? AND ? ORDER BY revisada DESC, id DESC LIMIT 30').bind(k, dur - 8, dur + 8).all();
+        return di(elegir(cercanas(results, dur)));
       }
       if (req.method === 'POST') {
         if (!await dentro()) return di({ error: 'Wrong group code' }, 403);
