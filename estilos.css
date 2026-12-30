@@ -215,3 +215,5 @@ body:has(.hoja) .pestanas { display: none; }
 :is(section, .tarjeta, .o, .paso, details) > :is(button, .boton) + :is(p, .nota) { margin-top: 14px; }
 .estado strong + button { margin-top: 8px; }
 @media (min-width: 720px) { .acc > button, .acc select, .acc > label { flex: 0 0 auto; } }
+/* Nivel de las canciones agregadas */
+.niv { flex: none; margin-left: 12px; padding: 4px 10px; border-radius: 9999px; background: var(--control); color: var(--tinta); font-size: 13px; font-weight: 500; line-height: 1.3; } .mias > li[hidden], .mias > li:nth-child(1 of :not([hidden]))::before { display: none; } .tith + .seg { margin: 4px 0 12px; }

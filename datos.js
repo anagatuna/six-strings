@@ -320,13 +320,23 @@
   /* Momento de cada acorde, sacado del sonido (acordes.js). Solo sirve para la misma grabación: por eso mira la duración. */
   /* Qué tan difícil es tocarla: 0 fácil (acordes abiertos y cambios con calma), 1 media, 2 difícil (varias cejillas o muchos cambios). */
   const PESO = { Em: 0, Em7: .2, Am: .3, E: .3, Am7: .3, Cmaj7: .4, A: .5, D: .5, A7: .5, E7: .5, G: .6, C: .6, D7: .7, Gmaj7: .8, Dm: 1, Dmaj7: 1, Dm7: 1.2, B7: 1.5 }, NIV = {};
+  const mide = (p, tot, n) => {
+    const us = Object.keys(p), abre = k => D.facil(k) && k !== 'F' && k !== 'Bm', dur = us.filter(k => !(k in PESO) && !abre(k)), porMin = n / tot * 60;
+    const v = .8 * us.reduce((s, k) => s + (k in PESO ? PESO[k] : k === 'F' || k === 'Bm' ? 2.5 : abre(k) ? 1.2 : 3) * Math.min(1, p[k] / tot * 5), 0) + porMin / 12 + .3 * Math.max(0, us.length - 3);
+    return { v, n: !dur.length && porMin <= 27 ? 0 : dur.length > 1 || v >= 6.2 ? 2 : 1 };
+  };
+  /* Lo mismo para una canción agregada, con los acordes como se tocan: [{ n, d }]. Lo que apenas suena no cuenta: suele ser ruido de la lectura. */
+  D.nivelDe = l => {
+    const p = {}; let tot = 0, n = 0, u = null; for (const { n: k, d } of l) if (d > 0) { p[k] = (p[k] || 0) + d; tot += d; }
+    for (const k in p) if (p[k] < tot * .02) { tot -= p[k]; delete p[k]; }
+    for (const { n: k, d } of l) if (d > 0 && k in p && k !== u) { n++; u = k; }
+    return tot ? mide(p, tot, n) : null;
+  };
   D.nivel = c => {
     if (NIV[c.t]) return NIV[c.t]; const q = (G.ACORDES || {})[c.t]; if (!q) return null;
     const x = c.x.split(' '), z = q.s.split(' ').map(y => y.split(':')), p = {}; let tot = 0, n = 0;
     for (let i = 0; i < z.length - 1; i++) if (z[i][1] !== '-') { const e = z[i + 1][0] - z[i][0], k = x[+z[i][1]]; p[k] = (p[k] || 0) + e; tot += e; n++; }
-    const us = Object.keys(p), dur = us.filter(k => !(k in PESO)), porMin = n / tot * 60;
-    const v = .8 * us.reduce((s, k) => s + (k in PESO ? PESO[k] : k === 'F' || k === 'Bm' ? 2.5 : 3) * Math.min(1, p[k] / tot * 5), 0) + porMin / 12 + .3 * Math.max(0, us.length - 3);
-    return NIV[c.t] = { v, n: !dur.length && porMin <= 27 ? 0 : dur.length > 1 || v >= 6.2 ? 2 : 1 };
+    return NIV[c.t] = mide(p, tot, n);
   };
   D.tiempos = (t, a, dur) => { const c = D.conocida(t, a), q = c && (G.ACORDES || {})[c.t]; if (!q || Math.abs(q.dur - dur) > 3) return null; const ns = c.x.split(' ').map(n => G.Motor.transponer(n, c.capo)), p = q.s.split(' ').map(z => { const [i, k] = z.split(':'); return { i: +i, n: k === '-' ? 'N' : ns[+k] }; }); return { v: q.v, x: c.x, capo: c.capo, segs: p.slice(0, -1).map((z, j) => ({ ...z, f: p[j + 1].i })) }; };
   G.Datos = D;

@@ -171,6 +171,14 @@
     for (let c = 0; c <= 7; c++) { let k = 0, t = 0; const fs = new Set(); for (const n in dur) { const f = H.forma(n, ver, c); fs.add(f); k += H.coste(f) * dur[n]; t += dur[n]; } const v = t ? k / t + 0.6 * [...fs].filter(H.barra).length + c * 0.06 + Math.max(0, c - 5) * 0.2 : c; if (!b || v < b.v - 1e-9) b = { capo: c, v, formas: [...fs], barras: [...fs].filter(H.barra) }; }
     return b;
   };
+  /* Dificultad de una canción guardada, tal como se va a tocar: con su capo y la versión elegida. null si aún no tiene acordes. */
+  H.nivel = function (c) {
+    const l = c.lineas && c.lineas.some(x => x.ac && x.ac.length) ? H.tiempos(c.lineas, c.dur) : null, ver = c.verElegida ? c.ver : 'original';
+    if (!l) return c.segs ? D.nivelDe(c.segs.filter(s => s.n !== 'N').map(s => ({ n: M.transponer(s.n, -(c.capo || 0)), d: s.f - s.i }))) : null;
+    const lista = c.trae && !c.tocada && c.capoManual == null && ver === 'original' && D.conocida(c.t, c.ar); if (lista && D.nivel(lista)) return D.nivel(lista);
+    const capo = c.capoManual != null ? c.capoManual : ver === 'original' ? c.capoHoja || 0 : H.capo(l, ver).capo;
+    return D.nivelDe(H.version(l, ver, capo).map(a => ({ n: a.v, d: a.f - a.s })));
+  };
   /* Principiante: quita los cambios rápidos y los repetidos. */
   H.version = function (ts, ver, capo) {
     const o = ts.map(a => ({ ...a, v: H.forma(a.n, ver, capo) })); if (ver !== 'principiante') return o;
