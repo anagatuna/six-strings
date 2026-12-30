@@ -84,6 +84,14 @@
   ];
   /* Acordes que lleva cada canción (formas, con su capo). Solo cuáles son: cuándo caen lo oye la app. */
   D.CONOCIDAS = [
+    { t: "Mientes", a: "Camila", bpm: 57, capo: 6, x: 'D C G Em' },
+    { t: "Treat You Better", a: "Shawn Mendes", bpm: 83, capo: 6, x: 'Em D C G Am' },
+    { t: "Stitches", a: "Shawn Mendes", bpm: 75, capo: 6, x: 'Em D G C Am' },
+    { t: "There's Nothing Holdin' Me Back", a: "Shawn Mendes", bpm: 122, capo: 2, x: 'Dm Am G C F' },
+    { t: "Heather", a: "Conan Gray", bpm: 92, capo: 5, x: 'Em G C Am F Fm' },
+    { t: "Vodka Cranberry", a: "Conan Gray", bpm: 93, capo: 3, x: 'D Bm G A F#m Em' },
+    { t: "Memories", a: "Conan Gray", bpm: 110, capo: 4, x: 'G Bm Em C Am D Cm' },
+    { t: "Maniac", a: "Conan Gray", bpm: 108, capo: 1, x: 'G D Bm Em A' },
     { t: "Quédate", a: "Elenco de Soy Luna", bpm: 154, capo: 0, x: 'D Bm G A C F# Em F' },
     { t: "Hoy se Encuentran a las Tres", a: "Santi Saez", bpm: 90, capo: 4, x: 'Am C Em F G' },
     { t: "Ya No Más", a: "Pilar Pascual", bpm: 82, capo: 4, x: 'Bm G D A Em' },
