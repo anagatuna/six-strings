@@ -11,7 +11,7 @@ iPhone: open that address in Safari, tap Share, then "Add to Home Screen".
 Android: open it in Chrome, open the menu, then "Install app".
 
 VOICE
-Lessons and practice are read aloud with the voice of your device. Turn it off or change its speed in Settings.
+Lessons and practice are read aloud (recordings in voces.bin; run node herramientas/voces.mjs after changing any spoken text). Turn it off or change its speed in Settings.
 
 SPOTIFY
 Follow the steps in Settings. Each address (PC and phone) must be added as a Redirect URI.

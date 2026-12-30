@@ -22,11 +22,14 @@
   function mezcla(ev, dur) {
     const x = new Float32Array(Math.ceil(dur * FR)), cola = 0.012 * FR; let p = 0;
     for (const e of ev) { const a = Math.round(e.i * FR), n = Math.min(e.y.length, x.length - a, Math.round((e.fin - e.i) * FR)); for (let k = 0; k < n; k++) x[a + k] += e.y[k] * e.v * Math.min(1, (n - k) / cola); }
-    for (const v of x) p = Math.max(p, Math.abs(v)); const g = p ? 0.85 / p : 0;
+    for (const v of x) p = Math.max(p, Math.abs(v)); return S.wav(x, FR, p ? 0.85 / p : 0);
+  }
+  S.wav = function (x, FR, g) {
+    g = g == null ? 1 : g;
     const b = new DataView(new ArrayBuffer(44 + x.length * 2)), t = (o, q) => [...q].forEach((c, k) => b.setUint8(o + k, c.charCodeAt(0)));
     t(0, 'RIFF'); b.setUint32(4, 36 + x.length * 2, true); t(8, 'WAVEfmt '); b.setUint32(16, 16, true); b.setUint16(20, 1, true); b.setUint16(22, 1, true); b.setUint32(24, FR, true); b.setUint32(28, FR * 2, true); b.setUint16(32, 2, true); b.setUint16(34, 16, true); t(36, 'data'); b.setUint32(40, x.length * 2, true);
     for (let k = 0; k < x.length; k++) b.setInt16(44 + k * 2, x[k] * g * 32767, true); return new Blob([b.buffer], { type: 'audio/wav' });
-  }
+  };
   function toca(a, blob, callado) {
     const v = a.dataset.u; a.src = a.dataset.u = URL.createObjectURL(blob); if (v) URL.revokeObjectURL(v);
     a.play().catch(e => { if (e.name !== 'AbortError' && !callado) window.avisar('The iPhone didn’t play the sound (' + e.name + '). Tap again.'); });
@@ -175,7 +178,7 @@
     };
     if (estado.acorde) {
       const f = D.forma(estado.acorde);
-      if (f) f.t.forEach((q, i) => q < 0 ? el('text', { x: X(21), y: Y(i) + 6, 'text-anchor': 'middle', 'font-size': 18, fill: '#fff' }, '×') : punto(i, q, q ? f.d[i] || '' : '○', (estado.foco || []).includes(i)));
+      if (f) f.t.forEach((q, i) => q < 0 ? el('text', { x: X(21), y: Y(i) + 6, 'text-anchor': 'middle', 'font-size': 18, fill: '#fff' }, '×') : punto(i, q, q ? f.d[i] || '' : '○'));
     }
     (estado.notas || []).forEach(n => punto(n.c, n.f, n.t, n.r));
     el('text', { x: X(cuerpo + (W - cuerpo) / 2), y: H / 2 + 6, 'text-anchor': 'middle', 'font-size': W < 700 ? 15 : 19, 'font-weight': 700, fill: '#fff', stroke: '#1d1d1f', 'stroke-width': 5, 'paint-order': 'stroke', 'pointer-events': 'none' }, estado.acorde ? 'Strum ' + App.nom(estado.acorde) : 'Strum here');
