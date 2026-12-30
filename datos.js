@@ -84,6 +84,16 @@
   ];
   /* Acordes que lleva cada canción (formas, con su capo). Solo cuáles son: cuándo caen lo oye la app. */
   D.CONOCIDAS = [
+    { t: "Holy Ground", a: "Taylor Swift", bpm: 157, capo: 2, x: 'D G Bm A' },
+    { t: "Sad Beautiful Tragic", a: "Taylor Swift", bpm: 87, capo: 0, x: 'G D Am C' },
+    { t: "The Lucky One", a: "Taylor Swift", bpm: 118, capo: 2, x: 'G D Bm A' },
+    { t: "Begin Again", a: "Taylor Swift", bpm: 79, capo: 0, x: 'G C D Em' },
+    { t: "Come Back...Be Here", a: "Taylor Swift", bpm: 80, capo: 2, x: 'D A Bm G F#m' },
+    { t: "Message In A Bottle", a: "Taylor Swift", bpm: 116, capo: 0, x: 'G C Em D' },
+    { t: "The Very First Night", a: "Taylor Swift", bpm: 121, capo: 0, x: 'C G Em D Am' },
+    { t: "All Too Well", a: "Taylor Swift", bpm: 93, capo: 5, x: 'G D Em C' },
+    { t: "Felt Good About You", a: "Gracie Abrams", bpm: 96, capo: 5, x: 'Bm C G D Em' },
+    { t: "Risk", a: "Gracie Abrams", bpm: 113, capo: 6, x: 'C Am G F Dm' },
     { t: "Don't Worry I'll Make You Worry", a: "Sabrina Carpenter", bpm: 90, capo: 6, x: 'G C Am Em D' },
     { t: "Go Go Juice", a: "Sabrina Carpenter", bpm: 132, capo: 3, x: 'Em C Bm Am G D' },
     { t: "Goodbye", a: "Sabrina Carpenter", bpm: 120, capo: 2, x: 'Em G D Am C Bm' },
