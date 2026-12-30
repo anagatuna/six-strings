@@ -4,13 +4,14 @@
   const K = 'seis-cuerdas-spotify', Sp = window.Spotify = {}, ls = localStorage; let est = {}; try { est = JSON.parse(ls.getItem(K) || '{}'); } catch (e) { }
   const guarda = () => ls.setItem(K, JSON.stringify(est));
   const ALC = 'user-read-playback-state user-read-currently-playing user-modify-playback-state';
-  Sp.id = () => est.id || ''; Sp.conectado = () => !!est.refresh;
+  Sp.DE = '92a403e59cc0429da1f6a3c7bd67f19c'; // Client ID de la app de Spotify que comparten los amigos (no es secreto). Vacío: cada quien pone el suyo.
+  Sp.id = () => est.id || Sp.DE; Sp.conectado = () => !!est.refresh;
   Sp.posible = () => location.protocol === 'https:' || location.hostname === '127.0.0.1';
   Sp.vuelta = () => location.origin + location.pathname.replace(/index\.html$/, '');
   const b64 = b => btoa(String.fromCharCode(...new Uint8Array(b))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
   const azar = () => b64(crypto.getRandomValues(new Uint8Array(48)));
   Sp.entrar = async function (id) {
-    est = { id: id.trim(), ver: azar(), estado: azar(), hash: location.hash }; guarda();
+    est = { id: (id || Sp.id()).trim(), ver: azar(), estado: azar(), hash: location.hash }; guarda();
     const ch = b64(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(est.ver)));
     location.assign('https://accounts.spotify.com/authorize?' + new URLSearchParams({ client_id: est.id, response_type: 'code', redirect_uri: Sp.vuelta(), code_challenge_method: 'S256', code_challenge: ch, state: est.estado, scope: ALC }));
   };
