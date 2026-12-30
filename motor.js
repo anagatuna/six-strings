@@ -144,7 +144,28 @@
     for (let i = segs.length - 1; i > 0; i--) if (segs[i].n === segs[i - 1].n) { segs[i - 1].f = segs[i].f; segs.splice(i, 1); }
     // Mayor o su relativa menor: la que más suena
     const du = {}; segs.forEach(s => du[s.n] = (du[s.n] || 0) + s.f - s.i); const ma = NOM[tono], me = NOM[(tono + 9) % 12] + 'm', pf = segs.filter(s => s.n !== 'N')[0];
-    return { segs, tono: (du[me] || 0) + (pf && pf.n === me ? 4 : 0) > (du[ma] || 0) + (pf && pf.n === ma ? 4 : 0) ? me : ma, desv: Math.round(desv * 100) };
+    return { segs: fijo ? segs : M.limpiar(segs), tono: (du[me] || 0) + (pf && pf.n === me ? 4 : 0) > (du[ma] || 0) + (pf && pf.n === ma ? 4 : 0) ? me : ma, desv: Math.round(desv * 100) };
+  };
+  /* Quita la variación que no es de la canción, solo con [{n, i, f}]. Lo de fuera del tono se queda si se repite en el mismo sitio o dura:
+     muchas canciones lo usan a propósito. Con las 153 medidas, los acordes que sobran bajan a la mitad y el acierto sube. */
+  M.limpiar = function (segs) {
+    const fam = n => { const p = M.parse(n); return p.r * 2 + (/^(m|m7|dim)$/.test(p.t) ? 1 : 0); }, une = l => { const o = []; l.forEach(s => { const u = o[o.length - 1]; if (u && u.n === s.n && s.i - u.f < 0.3) u.f = s.f; else o.push({ ...s }); }); return o; };
+    // E y E7 son el mismo acorde: queda el nombre que más suena
+    const d = {}, nom = {}; segs.forEach(s => { if (s.n !== 'N') d[s.n] = (d[s.n] || 0) + s.f - s.i; }); for (const n in d) { const f = fam(n); if (!nom[f] || d[n] > d[nom[f]]) nom[f] = n; }
+    const l = une(segs.map(s => s.n === 'N' ? s : { ...s, n: nom[fam(s.n)] })); if (l.length < 3) return l;
+    // Tono de cada parte: la canción puede cambiar de tono, pero no a cada rato
+    const G = [0, 5, 9, 10, 14, 19], en = (f, k) => G.includes((f - 2 * k + 24) % 24), atras = [], tono = []; let p = new Array(12).fill(0);
+    l.forEach(s => { const b = p.indexOf(Math.max(...p)), f = s.n === 'N' ? -1 : fam(s.n), r = [], m = p[b] - 12; p = p.map((v, k) => { r[k] = m > v ? b : k; return Math.max(v, m) + (f >= 0 && en(f, k) ? s.f - s.i : 0); }); atras.push(r); });
+    let k = p.indexOf(Math.max(...p)); for (let i = l.length - 1; i >= 0; i--) { tono[i] = k; k = atras[i][k]; }
+    // Un acorde sobra si casi no suena, nunca dura y no se repite junto a los mismos acordes. Entre A y Am queda el principal
+    const g = {}, raro = {}; let T = 0; l.forEach((s, i) => { if (s.n === 'N') return; const o = g[s.n] = g[s.n] || { t: 0, max: 0, v: {}, fuera: 0 }, e = s.f - s.i; T += e; o.t += e; o.max = Math.max(o.max, e); if (!en(fam(s.n), tono[i])) o.fuera += e; for (const x of ['<' + (l[i - 1] || s).n, '>' + (l[i + 1] || s).n]) o.v[x] = (o.v[x] || 0) + 1; });
+    for (const n in g) { const o = g[n], h = nom[fam(n) ^ 1]; if (Math.max(...Object.values(o.v)) > 2 || o.max > 2.5) continue; if (h && o.t < g[h].t * 0.25 && o.t < T * 0.05) raro[n] = h; else if (o.t < T * (o.fuera > o.t / 2 ? 0.02 : 0.01)) raro[n] = 1; }
+    const notas = n => { const f = fam(n), r = f >> 1; return [r, (r + (f & 1 ? 3 : 4)) % 12, (r + 7) % 12]; }, comun = (a, b) => notas(a).filter(x => notas(b).includes(x)).length, o = l.map(s => ({ ...s }));
+    l.forEach((s, i) => { const x = s.n !== 'N' && raro[s.n]; if (!x) return; if (x !== 1) { o[i].n = x; return; } const v = [o[i - 1], l[i + 1]].filter(z => z && z.n !== 'N' && !raro[z.n]); if (v.length) o[i].n = v.sort((a, b) => comun(b.n, s.n) - comun(a.n, s.n))[0].n; });
+    // A, un instante de otra cosa, y A otra vez: es A todo el rato
+    const q = une(o), es = q.filter(s => s.n !== 'N').map(s => s.f - s.i), md = es.length ? mediana(es) : 1;
+    for (let i = 1; i + 1 < q.length; i++) { const a = q[i - 1], b = q[i + 1], x = q[i], e = x.f - x.i; if (x.n !== 'N' && a.n === b.n && a.n !== 'N' && e < 0.8 && e < md / 2) { a.f = b.f; q.splice(i, 2); i--; } }
+    return q;
   };
   M.tonalidad = function (c) {
     const may = [6.35, 2.23, 3.48, 2.33, 4.38, 4.09, 2.52, 5.19, 2.39, 3.66, 2.29, 2.88], men = [6.33, 2.68, 3.52, 5.38, 2.6, 3.53, 2.54, 4.75, 3.98, 2.69, 3.34, 3.17];

@@ -18,4 +18,6 @@ await pon({ tipo: 'mano', segs: null, bpm: 120, patron: 'A-AU-UAU' }); r = (awai
 await pon({ tipo: 'mano', segs: M, capo: 2 }); r = (await da())[1]; assert.equal(r.tipo, 'mano'); assert.equal(r.capo, 2); assert.equal(r.ritmo.bpm, 120);
 await Promise.all(Array.from({ length: 20 }, (_, i) => pon({ aparato: ap(100 + i) }))); assert.equal((await da())[1].tipo, 'mano', 'muchas lecturas no echan la corregida');
 assert.equal((await fetch(U + '/cancion?t=a&a=b&dur=60', { headers: { Origin: 'https://otro.example' } })).headers.get('access-control-allow-origin'), null);
-assert.equal((await fetch(U + '/cancion', { method: 'DELETE' })).status, 405); assert.ok(valida(null)); console.log('Todo bien. Canción:', T);
+assert.equal((await fetch(U + '/cancion', { method: 'DELETE' })).status, 405); assert.ok(valida(null));
+const lis = await (await fetch(U + '/canciones')).json(), mia = lis.filter(x => x.t === T); assert.equal(mia.length, 1, 'cada canción sale una vez'); assert.deepEqual(Object.keys(mia[0]).sort(), ['a', 'dur', 'revisada', 't'], 'sin datos del aparato');
+console.log('Todo bien. Canción:', T);

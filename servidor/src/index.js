@@ -52,6 +52,10 @@ export default {
       if (req.method === 'OPTIONS') return di(null, 204);
       const dentro = async () => { const g = req.headers.get('X-Grupo') || ''; return !!env.GRUPO && g.length <= 100 && await mismo(g, env.GRUPO); };
       if (u.pathname === '/grupo' && req.method === 'GET') return await dentro() ? di({ ok: true }) : di({ error: 'Wrong group code' }, 403);
+      if (u.pathname === '/canciones' && req.method === 'GET') {
+        const { results } = await env.DB.prepare('SELECT MAX(id) id, t, a, dur, SUM(revisada) > 0 revisada FROM versiones WHERE oculta = 0 AND segs IS NOT NULL GROUP BY clave ORDER BY 1 DESC LIMIT 200').all();
+        return di(results.map(({ t, a, dur, revisada }) => ({ t, a, dur, revisada: !!revisada })));
+      }
       if (u.pathname !== '/cancion') return di({ error: 'Not found' }, 404);
       if (req.method === 'GET') {
         const k = clave(u.searchParams.get('t'), u.searchParams.get('a')), dur = +u.searchParams.get('dur'); if (!k || !(dur > 0)) return di({ error: 'Bad song' }, 400);
