@@ -204,6 +204,16 @@
   const llano = s => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/\s*[([].*$|\s+-\s.*$/, '').replace(/&/g, ' and ').replace(/[^a-z0-9 ]/g, '').replace(/\s+/g, ' ').trim();
   D.conocida = (t, a) => /sped up|slowed/i.test(t) ? undefined : D.CONOCIDAS.find(c => llano(c.t) === llano(t) && llano(a).includes(llano(c.a)));
   /* Momento de cada acorde, sacado del sonido (acordes.js). Solo sirve para la misma grabación: por eso mira la duración. */
+  /* Qué tan difícil es tocarla: 0 fácil (acordes abiertos y cambios con calma), 1 media, 2 difícil (varias cejillas o muchos cambios). */
+  const PESO = { Em: 0, Em7: .2, Am: .3, E: .3, Am7: .3, Cmaj7: .4, A: .5, D: .5, A7: .5, E7: .5, G: .6, C: .6, D7: .7, Gmaj7: .8, Dm: 1, Dmaj7: 1, Dm7: 1.2, B7: 1.5 }, NIV = {};
+  D.nivel = c => {
+    if (NIV[c.t]) return NIV[c.t]; const q = (G.ACORDES || {})[c.t]; if (!q) return null;
+    const x = c.x.split(' '), z = q.s.split(' ').map(y => y.split(':')), p = {}; let tot = 0, n = 0;
+    for (let i = 0; i < z.length - 1; i++) if (z[i][1] !== '-') { const e = z[i + 1][0] - z[i][0], k = x[+z[i][1]]; p[k] = (p[k] || 0) + e; tot += e; n++; }
+    const us = Object.keys(p), dur = us.filter(k => !(k in PESO)), porMin = n / tot * 60;
+    const v = .8 * us.reduce((s, k) => s + (k in PESO ? PESO[k] : k === 'F' || k === 'Bm' ? 2.5 : 3) * Math.min(1, p[k] / tot * 5), 0) + porMin / 12 + .3 * Math.max(0, us.length - 3);
+    return NIV[c.t] = { v, n: !dur.length && porMin <= 27 ? 0 : dur.length > 1 || v >= 6.2 ? 2 : 1 };
+  };
   D.tiempos = (t, a, dur) => { const c = D.conocida(t, a), q = c && (G.ACORDES || {})[c.t]; if (!q || Math.abs(q.dur - dur) > 3) return null; const ns = c.x.split(' ').map(n => G.Motor.transponer(n, c.capo)), p = q.s.split(' ').map(z => { const [i, k] = z.split(':'); return { i: +i, n: k === '-' ? 'N' : ns[+k] }; }); return { v: q.v, x: c.x, capo: c.capo, segs: p.slice(0, -1).map((z, j) => ({ ...z, f: p[j + 1].i })) }; };
   G.Datos = D;
   if (typeof module !== 'undefined') module.exports = D;
