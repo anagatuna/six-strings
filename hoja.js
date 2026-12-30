@@ -274,14 +274,14 @@
       q.forEach((z, k) => { if (k ? z.i - q[k - 1].f > 0.3 : z.i > 0.3) pon(k ? q[k - 1].f : 0, 'N'); pon(z.i, z.n); }); return o.length > 1 ? o : null;
     }
     const miRitmo = () => { const p = Datos.PATRONES.find(x => x.id === c.patron); return p || c.bpm ? { bpm: c.bpm ? Math.round(c.bpm) : null, patron: p ? p.p : null } : null; };
-    const pendiente = () => { const s = misSegs(), r = miRitmo(), a = s && JSON.stringify(s) !== c.dadoS, b = r && JSON.stringify(r) !== c.dadoR; return a || b ? { segs: a ? s : null, ritmo: b ? r : null, mano: aMano() || !a } : null; };
+    const pendiente = () => { const s = misSegs(), r = miRitmo(), a = s && JSON.stringify(s) !== c.dadoS, b = r && JSON.stringify(r) !== c.dadoR; return a || b ? { segs: a ? s : null, ritmo: b ? r : null, mano: aMano() || !a, mala: !!a && !aMano() && H.sospechosa(s, c.dur) } : null; };
     async function comparte() {
       const p = pendiente(); if (!p || mandando || !Grupo.dentro() || !c.ar) return; mandando = true;
       try { const id = await Grupo.manda({ t: c.t, a: c.ar, dur: c.dur, tipo: p.mano ? 'mano' : 'oido', segs: p.segs, capo: c.capoManual != null ? c.capoManual : c.capoHoja || 0, ...(p.ritmo || {}) }); if (p.segs) { c.dadoS = JSON.stringify(p.segs); c.grupoV = id; } if (p.ritmo) c.dadoR = JSON.stringify(p.ritmo); salvar(); return true; }
       catch (e) { return false; } finally { mandando = false; if (vivo) pintaGrupo(); }
     }
-    /* Las lecturas completas salen solas; lo cambiado a mano espera al botón. */
-    const comparteSola = () => { const p = pendiente(); if (p && p.segs && !p.mano) comparte(); };
+    /* Las lecturas completas y con sentido salen solas; lo cambiado a mano espera al botón. */
+    const comparteSola = () => { const p = pendiente(); if (p && p.segs && !p.mano && !p.mala) comparte(); };
     function ponGrupo() {
       const g = delGrupo; c.oidos = g.segs.map(([s, n], k) => ({ n, i: s + c.desfase, f: (k + 1 < g.segs.length ? g.segs[k + 1][0] : c.dur) + c.desfase })); c.lineas = H.colocar(c.oidos, c.lineas.filter(l => l.x).map(l => ({ s: l.s, x: l.x })), c.dur);
       c.det = 2; c.oidoCon = marca(); c.capoManual = null; c.capoHoja = g.capo; c.fuente = 'grupo'; c.tocada = false; c.grupoV = g.id; ver = c.ver = 'original'; salvar(); pintar();
@@ -290,8 +290,8 @@
     function pintaGrupo() {
       const o = $('.grupo'); if (!o) return; const g = delGrupo, p = Grupo.dentro() && c.ar && !capta && pendiente();
       const de = c.fuente === 'grupo' && g && g.id === c.grupoV ? 'From your friends. ' + (g.estado === 'revisada' ? 'Checked.' : g.tipo === 'mano' ? 'Corrected by hand.' : g.estado === 'coincide' ? (g.iguales > 1 ? g.iguales + ' other listens agree.' : 'Another listen agrees.') : g.estado === 'dudosa' ? 'Other listens differ, so some chords may be wrong.' : 'Not checked yet.') : c.dadoS && !p && c.fuente !== 'grupo' ? 'Shared with your friends.' : '';
-      o.innerHTML = `${de ? `<p class="nota suave">${de}</p>` : ''}${mejora() && aMano() ? '<p class="fila nota"><span>Your friends have another version.</span><button data-gu>Use it</button></p>' : ''}${p && (p.mano || p.ritmo) ? `<p class="fila nota"><span>${p.segs && p.mano ? 'You changed the chords.' : 'You changed the strumming.'}</span><button data-gc>Share with friends</button></p>` : ''}`;
-      const u = $('[data-gu]', o), s = $('[data-gc]', o); if (u) u.onclick = ponGrupo; if (s) s.onclick = async () => { s.disabled = true; avisar(await comparte() ? 'Shared with your friends.' : 'Couldn’t share it. Try again.'); };
+      o.innerHTML = `${de ? `<p class="nota suave">${de}</p>` : ''}${mejora() && aMano() ? '<p class="fila nota"><span>Your friends have another version.</span><button data-gu>Use it</button></p>' : ''}${p && p.mala ? '<p class="nota">This listen doesn’t look right, so it wasn’t shared. Play the song louder or closer and try again.</p><p class="fila nota"><button data-gl>Listen again</button><button class="enlace" data-gc>Share anyway</button></p>' : p && (p.mano || p.ritmo) ? `<p class="fila nota"><span>${p.segs && p.mano ? 'You changed the chords.' : 'You changed the strumming.'}</span><button data-gc>Share with friends</button></p>` : ''}`;
+      const u = $('[data-gu]', o), s = $('[data-gc]', o); const l = $('[data-gl]', o); if (l) l.onclick = () => c.audio ? leerAudio() : oir(false); if (u) u.onclick = ponGrupo; if (s) s.onclick = async () => { s.disabled = true; avisar(await comparte() ? 'Shared with your friends.' : 'Couldn’t share it. Try again.'); };
     }
     async function miraGrupo() {
       if (!Grupo.hay()) return; const g = await Grupo.trae(c); if (!vivo) return; delGrupo = g; if (g && g.ritmo) { c.ritmoG = g.ritmo; salvar(); if (!pulsoR) ritmo.hidden ? pintaGolpes() : pintaRitmo(); }

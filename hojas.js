@@ -139,6 +139,13 @@
     o.sort((a, b) => a.s - b.s); o.forEach((a, i) => a.f = i + 1 < o.length ? o[i + 1].s : dur || a.s + 4); return o;
   };
 
+  /* ¿Una lectura [[segundo, acorde], ...] que no parece una canción? Un acorde pegado casi media canción, muy pocos cambios o demasiados.
+     Ninguna de las 153 medidas del sonido llega a esos límites (33 %, 4 y 45 por minuto). */
+  H.sospechosa = function (s, dur) {
+    let largo = 0, n = 0; s.forEach(([t, a], i) => { if (a === 'N') return; n++; largo = Math.max(largo, (i + 1 < s.length ? s[i + 1][0] : dur) - t); });
+    const m = n / dur * 60; return largo > dur * 0.4 || m < 3 || m > 80;
+  };
+
   /* ---------- Versiones y capo ---------- */
   const COSTE = { Em: 1, E: 1.2, Am: 1.2, A: 1.4, D: 1.4, G: 1.6, C: 1.7, Dm: 1.8, Em7: 1, E7: 1.1, Am7: 1.2, A7: 1.3, D7: 1.6, G7: 1.9, Fmaj7: 2, Cmaj7: 1.4, Cadd9: 1.7, Dsus2: 1.4, Dsus4: 1.6, Asus2: 1.2, Asus4: 1.5, B7: 2.6, C7: 2.4, F: 4.5, Bm: 4.8 };
   H.coste = n => COSTE[n] || (D.facil(n) ? 2.2 : 5.5);
