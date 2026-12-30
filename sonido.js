@@ -94,36 +94,39 @@
   S.soloUno = () => /iPhone|iPad|iPod/.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
   const Mic = window.Mic = { activo: false }; let an, flujo, marco, tiempo, corto; const subs = new Set();
   let base = 0, ultimo = 0;
-  /* El permiso se pide una vez, al abrir. Después el micrófono se enciende solo donde hace falta (Mic.usar) y descansa en lo demás (Mic.pausar).
-     En iPhone cada petición puede volver a preguntar: ahí el flujo no se cierra al descansar, solo se silencia. */
+  /* El micrófono solo está abierto mientras un ejercicio escucha, y se cierra del todo en cuanto termina.
+     La app nunca pide permiso por su cuenta: si abrirlo haría salir la pregunta, queda el botón «Turn on microphone».
+     Safari olvida el permiso a los 10 min de cerrar el micrófono (1 min si no hay un toque), salvo que el sitio esté en «Permitir». */
   const pide = () => navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false, voiceIsolation: false } });
   const vale = () => { const p = flujo && flujo.getAudioTracks()[0]; return !!p && p.readyState === 'live' && !p.muted; };
-  const cierra = () => { if (flujo) flujo.getTracks().forEach(t => t.stop()); flujo = null; };
-  let falta = false, suelto = false, abriendo = null, encendiendo = null;
-  Mic.quiere = false; // hay permiso y la persona no lo ha apagado
-  Mic.pedir = function () {
-    return abriendo = (async () => {
-      try {
-        const p = navigator.permissions && await navigator.permissions.query({ name: 'microphone' }).catch(() => null); if (p && p.state === 'denied') return;
-        const f = await pide(); Mic.quiere = true; if (Mic.activo || suelto) { f.getTracks().forEach(t => t.stop()); return; }
-        flujo = f; Mic.pausar(falta);
-      } catch (e) { } // sin permiso o sin micrófono: queda el botón de cada ejercicio
-    })();
-  };
-  Mic.encender = function () { return encendiendo = encendiendo || enciende().finally(() => encendiendo = null); };
+  const para = f => f.getTracks().forEach(t => t.stop()), cierra = () => { if (flujo) { para(flujo); cerrado = performance.now(); } flujo = null; };
+  const apple = /Apple/.test(navigator.vendor), permiso = async () => { try { return (await navigator.permissions.query({ name: 'microphone' })).state; } catch (e) { return ''; } };
+  let falta = false, desea = false, no = false, siempre = false, dado = false, cerrado = 0, encendiendo = null, adelanto = null;
+  /* ¿Se puede abrir sin que salga la pregunta? toque: se abre dentro de un toque. */
+  Mic.puede = toque => !no && (siempre || (dado && (!!flujo || performance.now() - cerrado < (apple && S.soloUno() && !toque ? 45e3 : 57e4))));
+  Mic.pronto = toque => Mic.activo || !!encendiendo || Mic.puede(toque);
+  Mic.preparar = async () => { siempre = await permiso() === 'granted'; pintar(); };
+  Mic.encender = function () { desea = true; no = false; return encendiendo = encendiendo || enciende().finally(() => { encendiendo = null; pintar(); }); };
   async function enciende() {
     if (Mic.activo) return true; S.grabar(); S.ctx();
     try {
-      if (vale()) flujo.getTracks().forEach(t => t.enabled = true); else { cierra(); flujo = await pide(); }
+      if (!vale()) { cierra(); const p = adelanto || pide(); adelanto = null; flujo = await p; }
     } catch (e) {
-      Mic.quiere = false;
-      window.avisar(e.name === 'NotFoundError' ? 'No microphone is connected. Plug one in or use the manual buttons.' : 'The browser blocked the microphone. Allow it from the icon next to the address, then try again.');
+      siempre = dado = false; if (desea) window.avisar(e.name === 'NotFoundError' ? 'No microphone is connected. Plug one in or use the manual buttons.' : 'The browser blocked the microphone. Allow it from the icon next to the address, then try again.');
       return false;
     }
-    Mic.quiere = true; Mic.conectar(flujo); return true;
+    dado = true; if (!apple && !siempre) permiso().then(e => siempre = siempre || e === 'granted');
+    if (!desea) { cierra(); return false; } // ya no hacía falta cuando llegó
+    Mic.conectar(flujo); return true;
   }
-  Mic.usar = async function () { falta = true; suelto = false; await abriendo; if (falta && Mic.quiere && !Mic.activo && await Mic.encender() && !falta) suelto ? Mic.apagar() : Mic.pausar(); };
-  Mic.pausar = function (sigue) { falta = !!sigue; suelto = false; if (S.soloUno()) { if (flujo) flujo.getTracks().forEach(t => t.enabled = false); } else cierra(); if (Mic.activo) { Mic.activo = false; pintar(); } };
+  /* Lo llama el ejercicio cuando empieza a escuchar. pedir: la persona tocó el botón y acepta la pregunta. */
+  Mic.usar = async function (toque, pedir) { falta = true; if (Mic.activo) return true; if (pedir || Mic.puede(toque || !!adelanto)) return Mic.encender(); pintar(); return false; };
+  Mic.pausar = Mic.apagar = function () { falta = desea = false; cierra(); if (Mic.activo) { Mic.activo = false; pintar(); } };
+  Mic.quitar = function () { no = true; Mic.pausar(); pintar(); };
+  /* En iPhone el permiso se conserva mejor si el micrófono se abre dentro del toque que lleva al ejercicio. */
+  Mic.adelantar = function () { if (!S.soloUno() || Mic.activo || flujo || adelanto || !Mic.puede(true)) return; const p = adelanto = pide(); p.catch(() => { }); setTimeout(() => { if (adelanto === p) { adelanto = null; p.then(para, () => { }); } }, 1500); };
+  /* Fuera de la app no se escucha. */
+  document.addEventListener('visibilitychange', () => { if (document.hidden) { if (falta && (Mic.activo || encendiendo)) { Mic.pausar(); falta = true; } } else if (falta && !Mic.activo) Mic.usar(); });
   /* Un motor de audio creado sin un toque puede quedar parado: el siguiente toque lo despierta. */
   document.addEventListener('click', () => { if (Mic.activo && ctx && ctx.state !== 'running') S.ctx(); }, true);
   Mic.conectar = function (f) {
@@ -131,7 +134,6 @@
     marco = new Float32Array(an.frequencyBinCount); tiempo = new Float32Array(16384); corto = new Float32Array(8192);
     Mic.activo = true; Mic.fuente = f; pintar(); setTimeout(bucle, 25);
   };
-  Mic.apagar = function () { falta = false; suelto = true; cierra(); Mic.activo = false; pintar(); };
   function pintar() { const b = document.getElementById('mic'); b.setAttribute('aria-pressed', Mic.activo); b.textContent = Mic.activo ? 'Microphone on' : 'Microphone off'; document.dispatchEvent(new Event('mic')); }
   Mic.croma = function () {
     an.getFloatFrequencyData(marco); const mag = new Float64Array(marco.length);
