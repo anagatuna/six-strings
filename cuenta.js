@@ -8,7 +8,7 @@
   const ID = pru.id || '959922898567-rpls0n2rg0tcn200gc0u0tqqditqhpsj.apps.googleusercontent.com'; // Client ID de Google (no es secreto). Vacío: sin cuentas.
   let yo = lee(K), pend = null, fallo = '';
   const KS = 'seis-cuerdas-sinc' + (yo.caja || ''); let s = { rev: 0, drev: 0, base: null, h: {}, s: {}, ...lee(KS) }; const anota = () => pon(KS, s);
-  const pide = async (ruta, op = {}) => { const r = await fetch(Grupo.url + ruta, { ...op, headers: { ...(op.body ? { 'Content-Type': 'application/json' } : {}), ...(yo.token ? { Authorization: 'Bearer ' + yo.token } : {}), ...op.headers }, signal: AbortSignal.timeout(20000) }); if (!r.ok) throw Object.assign(new Error('HTTP ' + r.status), { estado: r.status }); return r.json(); };
+  const pide = async (ruta, op = {}) => { const r = await fetch(Grupo.url + ruta, { ...op, headers: { ...(op.body ? { 'Content-Type': 'application/json' } : {}), ...(yo.token ? { Authorization: 'Bearer ' + yo.token } : {}), ...op.headers }, signal: AbortSignal.timeout(op.ms || 20000) }); if (!r.ok) throw Object.assign(new Error('HTTP ' + r.status), { estado: r.status }); return r.json(); };
   const C = window.Cuenta = { hay: () => !!(ID && Grupo.url && Spotify.posible() && location.hostname !== 'anagatuna.github.io'), dentro: () => !!yo.token, id: () => yo.id, cabeza: () => yo.token ? { Authorization: 'Bearer ' + yo.token } : {} };
   const tiene = () => datos.nivel != null;
 
@@ -80,7 +80,7 @@
   async function vuelta() {
     const ini = !s.ini; let cambio = false, p; const todas = await Biblio.todas();
     if (ini) todas.forEach(c => { if (s.s[c.id] == null) s.s[c.id] = Math.min(c.fecha || 1, Date.now()); }); else if (!todas.length && s.rev) s.rev = 0; // el navegador borró las canciones: se bajan otra vez
-    do { p = await pide('/datos?desde=' + s.rev); for (const r of p.canciones) if (await aplica(r, ini)) cambio = r.id; s.rev = p.rev; anota(); } while (p.mas);
+    do { p = await pide('/datos?desde=' + s.rev); for (const r of p.canciones) if (await aplica(r, ini)) cambio = r.id; s.rev = p.rev; if (p.grabaciones) { s.g = Object.fromEntries(p.grabaciones.map(({ id, n, b, tipo }) => [id, { n, b, tipo }])); delete s.lleno; } anota(); } while (p.mas);
     if (p.drev !== s.drev || ini) { const t = p.datos ? JSON.parse(p.datos) : null, u = C.une(s.base, datos, t); if (JSON.stringify(u) !== JSON.stringify(datos)) { Object.assign(datos, u); App.guardar(true); cambio = cambio || true; } s.base = t; s.drev = p.drev; }
     s.ini = 1; anota();
     for (const l = Object.keys(s.s); l.length;) {
@@ -90,12 +90,38 @@
     const d = JSON.stringify(datos); if (d !== JSON.stringify(s.base)) { const r = await pide('/datos', { method: 'PUT', body: JSON.stringify({ datos: d, drev: s.drev }) }); if (r.drev == null) otra = true; else { s.base = JSON.parse(d); s.drev = r.drev; anota(); } }
     return cambio;
   }
+  /* ---------- Grabaciones ---------- */
+  /* Lo que se sube desde un archivo se guarda en la cuenta, en privado y por trozos. Otro aparato la baja al abrir la canción y ya se la queda. */
+  const TROZO = 720000, LIM = 20e6; let subiendo = null;
+  const b64 = b => new Promise((ok, mal) => { const f = new FileReader(); f.onload = () => ok(f.result.slice(f.result.indexOf(',') + 1)); f.onerror = () => mal(f.error); f.readAsDataURL(b); });
+  const tipoDe = a => /^(audio|video)\/[\w.+-]{1,40}$/.test(a.type) ? a.type : ({ wav: 'audio/wav', m4a: 'audio/mp4', mp4: 'audio/mp4', ogg: 'audio/ogg', flac: 'audio/flac', aac: 'audio/aac' })[String(a.name || '').split('.').pop().toLowerCase()] || 'audio/mpeg';
+  C.pesada = c => !!(yo.token && c.audio && c.audio.size > LIM);
+  function sube() {
+    if (subiendo || !s.g || s.lleno) return subiendo; const g = s.g;
+    return subiendo = (async () => {
+      for (const c of await Biblio.todas()) {
+        const a = c.audio; if (!a || g[c.id] || s.s[c.id] || !s.h[c.id] || !a.size || a.size > LIM) continue;
+        const n = Math.ceil(a.size / TROZO), tipo = tipoDe(a); ve('Saving a recording…');
+        try { for (let k = 0; k < n; k++) await pide('/grabacion?' + new URLSearchParams({ id: c.id, k, n, b: a.size, tipo }), { method: 'PUT', headers: { 'Content-Type': 'text/plain' }, body: await b64(a.slice(k * TROZO, (k + 1) * TROZO)), ms: 90000 }); s.g[c.id] = { n, b: a.size, tipo }; anota(); }
+        catch (e) { if (e.estado === 404) continue; if (e.estado === 507) { s.lleno = 1; ve('No space for more recordings'); return; } ve('A recording isn’t saved yet'); programa(60000); return; }
+      }
+      ve('Saved');
+    })().catch(() => { }).finally(() => { subiendo = null; });
+  }
+  C.falta = c => !!(yo.token && !c.audio && s.g && s.g[c.id]);
+  /* Devuelve true si la canción ya tiene su grabación en este aparato. */
+  C.baja = async function (c, avance) {
+    const g = s.g[c.id], l = []; let sig = 0, van = 0;
+    const uno = async () => { while (sig < g.n) { const k = sig++, t = atob((await pide('/grabacion?' + new URLSearchParams({ id: c.id, k }), { ms: 60000 })).d), b = new Uint8Array(t.length); for (let i = 0; i < t.length; i++) b[i] = t.charCodeAt(i); l[k] = b; avance(++van / g.n); } };
+    await Promise.all([uno(), uno(), uno()]); const a = new Blob(l, { type: g.tipo }); if (a.size !== g.b) throw new Error('Incomplete');
+    const ya = await Biblio.una(c.id); if (!ya) return false; ya.audio = c.audio = a; try { await crudo.guardar(ya); } catch (e) { } return true; // sin sitio para guardarla, al menos suena ahora
+  };
   function sincroniza() {
     if (!yo.token) return Promise.resolve(false); if (corre) { otra = true; return corre; } clearTimeout(reloj); reloj = 0; ve('Saving…');
     return corre = (async () => {
       let cambio = false, bien = true; try { let n = 0; do { otra = false; cambio = await vuelta() || cambio; } while (otra && ++n < 4); ultima = Date.now(); ve(Object.keys(s.s).length ? 'Some songs are too big to save' : 'Saved'); }
       catch (e) { bien = false; if (e.estado === 401) { delete yo.token; pon(K, yo); fallo = 'Sign in again to keep saving.'; setTimeout(() => dispatchEvent(new Event('hashchange'))); } else { ve(navigator.onLine ? 'Not saved yet. Trying again soon.' : 'You’re offline. Saving later.'); corre = null; programa(60000); } }
-      corre = null; if (cambio) refresca(cambio); return bien;
+      corre = null; if (cambio) refresca(cambio); if (bien) sube(); return bien;
     })();
   }
   /* Enseña lo que llegó de otro aparato, sin interrumpir a quien está leyendo, tocando o escribiendo. */
@@ -106,7 +132,7 @@
   const antes = P.ajustes;
   P.ajustes = function () {
     antes(); if (!yo.token) return; const o = document.createElement('section'); o.className = 'cuenta'; $('h1').after(o);
-    o.innerHTML = `<h2>Account</h2><ul class="lista"><li><span class="renglon"><span class="quien"><strong>${esc(yo.nombre || 'Your account')}</strong><small>${esc(yo.correo)}</small></span><span class="suave" data-copia aria-live="polite">${esc(estado || 'Saved')}</span></span></li><li><button class="renglon azul" data-fuera>Sign out</button></li><li><button class="renglon azul rojo" data-quita>Delete account</button></li></ul><p class="pienota">Your songs and progress are saved to your account. Songs you read from Spotify are shared with everyone: only the chords and their timing. Audio files stay on this device.</p>`;
+    o.innerHTML = `<h2>Account</h2><ul class="lista"><li><span class="renglon"><span class="quien"><strong>${esc(yo.nombre || 'Your account')}</strong><small>${esc(yo.correo)}</small></span><span class="suave" data-copia aria-live="polite">${esc(estado || 'Saved')}</span></span></li><li><button class="renglon azul" data-fuera>Sign out</button></li><li><button class="renglon azul rojo" data-quita>Delete account</button></li></ul><p class="pienota">Your songs and progress are saved to your account. Songs you read from Spotify are shared with everyone: only the chords and their timing. Recordings you add are private to your account, up to 20 MB each.</p>`;
     $('[data-fuera]', o).onclick = async e => { const b = e.currentTarget; b.disabled = true; const bien = await sincroniza(); if (!bien) { b.disabled = false; return avisar('Connect to the internet first, so nothing is lost.'); } try { await pide('/sesion', { method: 'DELETE' }); } catch (x) { } delete yo.token; pon(K, yo); fallo = ''; location.hash = '#hoy'; dispatchEvent(new Event('hashchange')); };
     $('[data-quita]', o).onclick = async e => { const b = e.currentTarget; if (!b.dataset.seguro) { b.dataset.seguro = 1; b.textContent = 'Delete your account for good?'; return; } b.disabled = true; try { await pide('/cuenta', { method: 'DELETE' }); } catch (x) { b.disabled = false; return avisar('Couldn’t connect. Try again.'); }
       if (!yo.caja) localStorage.removeItem(KD); localStorage.removeItem(KS); s = { rev: 0, drev: 0, base: null, h: {}, s: {} }; yo = { caja: yo.caja }; pon(K, yo); location.hash = '#hoy'; dispatchEvent(new Event('hashchange')); avisar('Account deleted. This device still has your songs.'); };

@@ -1,5 +1,6 @@
 /* Cuentas con Google y copia de los datos de cada quien. Google firma quién es la persona; aquí se comprueba la firma y se da una sesión propia.
    De la sesión solo se guarda la huella: quien lea la base no puede entrar con ella. */
+import { grabacion, LISTA, LIMPIA } from './grabaciones.js';
 const DIAS = 180, MAX = 1500000, CANCION = 900000, TOPE = 3000, HOJA = 25, LOTE = 15; // LOTE: el plan gratis deja 50 consultas por petición
 const b64 = s => Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0)), txt = s => JSON.parse(new TextDecoder().decode(b64(s)));
 const hex = b => [...new Uint8Array(b)].map(x => x.toString(16).padStart(2, '0')).join(''), huella = async s => hex(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(s)));
@@ -38,13 +39,14 @@ export async function cuentas(req, env, u, di) {
     await env.DB.batch([env.DB.prepare('INSERT INTO sesiones (huella, usuario) VALUES (?, ?)').bind(await huella(s), y.id), env.DB.prepare('DELETE FROM sesiones WHERE vista < unixepoch() - ?').bind(DIAS * 86400)]);
     return di({ sesion: s, id: y.id, nombre: g.nombre, correo: g.correo }, 201);
   }
-  if (!['/sesion', '/cuenta', '/datos'].includes(r)) return; const y = await deSesion(env, req); if (!y) return di({ error: 'Sign in again' }, 401); const q = (s, ...x) => env.DB.prepare(s).bind(...x);
+  if (!['/sesion', '/cuenta', '/datos', '/grabacion'].includes(r)) return; const y = await deSesion(env, req); if (!y) return di({ error: 'Sign in again' }, 401); const q = (s, ...x) => env.DB.prepare(s).bind(...x);
+  if (r === '/grabacion') return grabacion(req, u, y, q, di);
   if (r === '/sesion' && m === 'DELETE') { await q('DELETE FROM sesiones WHERE huella = ?', y.huella).run(); return di({ ok: true }); }
   /* Se borra todo lo de la persona. Los acordes que compartió se quedan, sin su nombre. */
-  if (r === '/cuenta' && m === 'DELETE') { await env.DB.batch([q('DELETE FROM guardadas WHERE usuario = ?', y.id), q('DELETE FROM sesiones WHERE usuario = ?', y.id), q('UPDATE versiones SET usuario = NULL WHERE usuario = ?', y.id), q('UPDATE videos SET usuario = NULL WHERE usuario = ?', y.id), q('DELETE FROM usuarios WHERE id = ?', y.id)]); return di({ ok: true }); }
+  if (r === '/cuenta' && m === 'DELETE') { await env.DB.batch([q('DELETE FROM grabaciones WHERE usuario = ?', y.id), q('DELETE FROM guardadas WHERE usuario = ?', y.id), q('DELETE FROM sesiones WHERE usuario = ?', y.id), q('UPDATE versiones SET usuario = NULL WHERE usuario = ?', y.id), q('UPDATE videos SET usuario = NULL WHERE usuario = ?', y.id), q('DELETE FROM usuarios WHERE id = ?', y.id)]); return di({ ok: true }); }
   if (r === '/datos' && m === 'GET') {
-    const d = Math.max(0, Math.floor(+u.searchParams.get('desde')) || 0), [a, b] = await env.DB.batch([q('SELECT drev, datos FROM usuarios WHERE id = ?', y.id), q('SELECT id, m, j, rev FROM guardadas WHERE usuario = ? AND rev > ? ORDER BY rev LIMIT ?', y.id, d, HOJA + 1)]), l = b.results.slice(0, HOJA);
-    return di({ drev: a.results[0].drev, datos: a.results[0].datos, canciones: l.map(({ id, m, j }) => ({ id, m, j })), rev: l.length ? l[l.length - 1].rev : d, mas: b.results.length > HOJA });
+    const d = Math.max(0, Math.floor(+u.searchParams.get('desde')) || 0), [a, b, g] = await env.DB.batch([q('SELECT drev, datos FROM usuarios WHERE id = ?', y.id), q('SELECT id, m, j, rev FROM guardadas WHERE usuario = ? AND rev > ? ORDER BY rev LIMIT ?', y.id, d, HOJA + 1), q(LISTA, y.id)]), l = b.results.slice(0, HOJA);
+    return di({ drev: a.results[0].drev, datos: a.results[0].datos, canciones: l.map(({ id, m, j }) => ({ id, m, j })), rev: l.length ? l[l.length - 1].rev : d, mas: b.results.length > HOJA, grabaciones: g.results });
   }
   if (r === '/datos' && m === 'PUT') {
     const b = await cuerpo(req), l = b.canciones || [], ya = Date.now(); if (!Array.isArray(l) || l.length > LOTE) return di({ error: 'Bad data' }, 400);
@@ -53,6 +55,7 @@ export async function cuentas(req, env, u, di) {
       const n = await q('SELECT COUNT(*) n FROM guardadas WHERE usuario = ?', y.id).first(); if (n.n + l.length > TOPE) return di({ error: 'Too many songs' }, 413);
       /* Gana el cambio más reciente. Un reloj adelantado no puede ganar para siempre. */
       await env.DB.batch(l.flatMap(c => [q('UPDATE usuarios SET rev = rev + 1 WHERE id = ?', y.id), q('INSERT INTO guardadas (usuario, id, m, j, rev) VALUES (?1, ?2, ?3, ?4, (SELECT rev FROM usuarios WHERE id = ?1)) ON CONFLICT (usuario, id) DO UPDATE SET m = excluded.m, j = excluded.j, rev = excluded.rev WHERE excluded.m >= guardadas.m', y.id, c.id, Math.min(Math.floor(c.m), ya), c.j)]));
+      if (l.some(c => c.j === null)) await q(LIMPIA, y.id).run();
     }
     /* El progreso se une en el aparato; si otro lo cambió antes, se le pide que lo una de nuevo. */
     if (b.datos != null) { if (typeof b.datos !== 'string' || b.datos[0] !== '{' || b.datos.length > 200000 || !Number.isInteger(b.drev)) return di({ error: 'Bad data' }, 400); const x = await q('UPDATE usuarios SET datos = ?, drev = drev + 1 WHERE id = ? AND drev = ?', b.datos, y.id, b.drev).run(); return di({ ok: true, drev: x.meta.changes ? b.drev + 1 : null }); }

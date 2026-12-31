@@ -321,7 +321,7 @@
   };
   P.ajustes = function () {
     Mastil.poner({ acorde: 'C' });
-    vista.innerHTML = `<h1>Settings</h1><h2>Playing</h2><ul class="lista"><li><label class="sw"><span>Name chords Do, Re, Mi</span><input type="checkbox" role="switch" data-k="latino" ${datos.latino ? 'checked' : ''}></label></li><li><label class="sw"><span>Left-handed neck and diagrams</span><input type="checkbox" role="switch" data-k="zurdo" ${datos.zurdo ? 'checked' : ''}></label></li><li><label class="sw"><span>Daily goal</span><select data-meta>${opciones([5, 10, 15, 20, 30, 45], datos.meta, m => m + ' min')}</select></label></li></ul><h2>Voice</h2><ul class="lista"><li><label class="sw"><span>Read lessons and practice aloud</span><input type="checkbox" role="switch" data-k="voz" ${datos.voz ? 'checked' : ''}></label></li><li><label class="sw"><span>Voice speed</span><select data-vr>${opciones([0.75, 0.9, 1.1], datos.vozRit, v => ({ 0.75: 'Slow', 0.9: 'Normal', 1.1: 'Fast' })[v])}</select></label></li><li><button class="renglon azul" data-pv>Test the voice</button></li></ul><h2>Sound</h2><ul class="lista"><li><button class="renglon azul" data-prueba>Test the sound</button></li></ul><p class="pienota">You should hear a G chord. Version 53.</p>`; $('[data-prueba]').onclick = () => S.rasguear('G');
+    vista.innerHTML = `<h1>Settings</h1><h2>Playing</h2><ul class="lista"><li><label class="sw"><span>Name chords Do, Re, Mi</span><input type="checkbox" role="switch" data-k="latino" ${datos.latino ? 'checked' : ''}></label></li><li><label class="sw"><span>Left-handed neck and diagrams</span><input type="checkbox" role="switch" data-k="zurdo" ${datos.zurdo ? 'checked' : ''}></label></li><li><label class="sw"><span>Daily goal</span><select data-meta>${opciones([5, 10, 15, 20, 30, 45], datos.meta, m => m + ' min')}</select></label></li></ul><h2>Voice</h2><ul class="lista"><li><label class="sw"><span>Read lessons and practice aloud</span><input type="checkbox" role="switch" data-k="voz" ${datos.voz ? 'checked' : ''}></label></li><li><label class="sw"><span>Voice speed</span><select data-vr>${opciones([0.75, 0.9, 1.1], datos.vozRit, v => ({ 0.75: 'Slow', 0.9: 'Normal', 1.1: 'Fast' })[v])}</select></label></li><li><button class="renglon azul" data-pv>Test the voice</button></li></ul><h2>Sound</h2><ul class="lista"><li><button class="renglon azul" data-prueba>Test the sound</button></li></ul><p class="pienota">You should hear a G chord. Version 54.</p>`; $('[data-prueba]').onclick = () => S.rasguear('G');
     $('[data-vr]').onchange = e => { datos.vozRit = +e.target.value; guardar(); Voz.decir(F.prueba); }; $('[data-pv]').onclick = () => { if (Voz.si()) Voz.decir(F.prueba); else avisar('Turn on “Read lessons and practice aloud” first.'); };
     $('[data-meta]').onchange = e => { datos.meta = +e.target.value; guardar(); };
     $$('[data-k]').forEach(c => c.onchange = () => { datos[c.dataset.k] = c.checked; guardar(); Mastil.dibujar(); });
@@ -370,7 +370,7 @@
       p.innerHTML = '<p>Finding the chords…</p><progress max="1" value="0"></progress>'; const bar = $('progress', p);
       const r = await M.analizarAudio(m, sr, v => bar.value = v);
       const c = { id: 'u' + Date.now(), t: arch.name.replace(/\.[^.]+$/, ''), det: 2, segs: r.segs, tono: r.tono, bpm: r.bpm, dur: b.duration, audio: arch, letra: '', capo: mejorCapo(r.segs), fecha: Date.now() };
-      await Biblio.guardar(c); if (location.hash === aqui) location.hash = '#cancion/' + c.id; else avisar('Ready: ' + c.t);
+      await Biblio.guardar(c); if (window.Cuenta && Cuenta.pesada(c)) avisar('This file is over 20 MB, so it only plays on this device. Use an MP3 to hear it on all of them.'); if (location.hash === aqui) location.hash = '#cancion/' + c.id; else avisar('Ready: ' + c.t);
     } catch (e) { console.error(e); p.innerHTML = e.name === 'QuotaExceededError' ? '<p>The browser is out of space. Delete a song and try again.</p>' : '<p>That file couldn’t be read. Try an unprotected MP3, WAV or M4A longer than one second.</p>'; }
   }
   function mejorCapo(segs) { let b = 0, bp = -1; for (let c = 0; c <= 7; c++) { let p = 0, t = 0; segs.forEach(s => { if (s.n === 'N') return; const d = s.f - s.i; t += d; if (D.facil(M.transponer(s.n, -c))) p += d; }); p = t ? p / t - c * 0.02 : 0; if (p > bp) { bp = p; b = c; } } return b; }
@@ -406,6 +406,10 @@
     if (t) { vista.innerHTML = `<h1>${esc(t.t)}</h1><p class="suave">${esc(t.a)}</p><div class="z"></div>`; return textoCancion(t, $('.z')); }
     const c = await Biblio.una(id); if (!c) { location.replace('#canciones'); return; }
     if (c.x != null) { vista.innerHTML = `<h1>${esc(c.t)}</h1><p><a href="#escribir/${esc(c.id)}">Edit lyrics and chords</a></p><div class="z"></div>`; return textoCancion(c, $('.z')); }
+    if (window.Cuenta && Cuenta.falta(c)) {
+      const h = location.hash; vista.innerHTML = `<h1>${esc(c.t)}</h1><p class="suave">${esc(c.ar || '')}</p><p aria-live="polite">Getting your recording…</p><progress class="trae" max="1" value="0"></progress>`; const b = $('.trae');
+      try { await Cuenta.baja(c, v => b.value = v); } catch (e) { if (location.hash === h) avisar('The recording couldn’t be downloaded. Open the song again to retry.'); } if (location.hash !== h || !b.isConnected) return;
+    }
     if (c.lineas) return App.verHoja(c);
     let url, au; if (c.audio) { url = URL.createObjectURL(c.audio); au = new Audio(url); au.preservesPitch = true; } else au = reloj(c.dur);
     let A = null, B = null, editar = false, sel = -1, act = -2, vivo = true;

@@ -1,6 +1,6 @@
 # Servidor de canciones compartidas
 
-Un Worker de Cloudflare con una base D1. Guarda acordes, tiempos, capo, velocidad y rasgueo. No guarda letra ni audio. Lo leído del sonido es para todos; lo cambiado a mano, solo para el grupo de quien lo hizo.
+Un Worker de Cloudflare con una base D1. Guarda acordes, tiempos, capo, velocidad y rasgueo. De lo compartido no guarda letra ni audio; las grabaciones que alguien sube van en `grabaciones` y solo las lee su dueño. Lo leído del sonido es para todos; lo cambiado a mano, solo para el grupo de quien lo hizo.
 
 ## Probar en este PC
 Crea `.dev.vars` (no se sube) con `ORIGENES="http://127.0.0.1:8766"`.
