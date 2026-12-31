@@ -45,7 +45,7 @@
   }));
   /* El iPhone solo deja sonar por su cuenta a un <audio> que ya sonó con un toque. */
   document.addEventListener('click', e => {
-    if (libre || !Voz.si() || !e.target.closest('a[href^="#leccion/"], a[href^="#practica/"], .paso, .pie, .voz, [data-vr], [data-pv]')) return;
+    if (libre || !Voz.si() || !e.target.closest('a[href^="#leccion/"], a[href^="#diaria/"], a[href^="#practica/"], .paso, .pie, .voz, [data-vr], [data-pv]')) return;
     libre = true; if (!hablando) { pon(new Float32Array(FR * 0.05 | 0)); el.play().catch(() => { }); } Sonido.desbloquear();
   }, true);
   document.addEventListener('click', e => {

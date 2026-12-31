@@ -9,6 +9,7 @@ const aqui = path.dirname(fileURLToPath(import.meta.url)), raiz = path.dirname(a
 const TODOS = ['', 'm', '7', 'm7', 'maj7', 'sus2', 'sus4', 'add9', 'dim'].flatMap(t => M.NOM.map((_, r) => M.nombre(r, t)));
 const T = new Set(), di = t => [false, true].forEach(l => D.trozos(t, l).forEach(x => T.add(x)));
 Object.values(D.FRASES).forEach(di); D.UNIDADES.forEach(u => u.l.forEach(l => l.p.forEach(p => (p.d || []).forEach(d => di(d.v)))));
+[...D.DIARIO.calienta, ...D.DIARIO.tecnica].forEach(x => di(x.v));
 D.PATRONES.forEach(p => D.cuenta(p.p).forEach(c => di(c.v))); M.NOM.forEach(n => di(`[${n}]`)); for (let i = 0; i <= 80; i++) di(String(i));
 D.CANCIONES.forEach(c => [...c.x.matchAll(/\[([^\]:]+)/g)].forEach(m => di(`{${m[1]}}`)));
 for (const a of TODOS) { di(`{${a}}`); D.pasos(a).forEach(p => di(p.v)); for (const b of TODOS) D.movimiento(a, b).forEach(p => di(p.v)); }

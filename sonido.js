@@ -17,7 +17,14 @@
      Ahí AudioContext calla con el interruptor de silencio y, al volver de otra app, puede decir «running» con el reloj parado y sin sonido.
      Por eso cada acorde o patrón se mezcla en un WAV y lo toca un <audio>. */
   const FR = 32000, ondas = {}; let graba = null, rep = null, dueno = null, turnoNota = 0; const varios = [];
-  const onda = m => ondas[m] = ondas[m] || M.cuerda(m, FR, 2.6);
+  /* modo: p palm mute, x apagada, h y q ligadas (sin púa), s llega deslizándose desde dos trastes, b se estira un tono. */
+  function hecha(m, sr, modo) {
+    const y = M.cuerda(m, sr, 2.6); if (!modo) return y; const x = new Float32Array(y.length);
+    if (modo === 'p' || modo === 'x') { const cae = modo === 'p' ? 0.11 : 0.016, k = modo === 'p' ? 0.22 : 0.6; let a = 0; for (let i = 0; i < x.length; i++) { a += k * (y[i] - a); x[i] = a * Math.exp(-i / sr / cae) * (modo === 'p' ? 1.7 : 1.1); } return x; }
+    if (modo === 's' || modo === 'b') { let p = 0; for (let i = 0; i < x.length; i++) { const t = i / sr, u = Math.max(0, Math.min(1, modo === 's' ? t / 0.13 : (t - 0.1) / 0.25)), q = p | 0; if (q + 1 >= y.length) break; x[i] = y[q] + (y[q + 1] - y[q]) * (p - q); p += 2 ** ((modo === 's' ? -2 * (1 - u) : 2 * u) / 12); } return x; }
+    const de = Math.round(sr * 0.05); for (let i = 0; i + de < y.length; i++) x[i] = y[i + de] * Math.min(1, i / (sr * 0.004)); return x;
+  }
+  const onda = (m, modo) => ondas[m + (modo || '')] = ondas[m + (modo || '')] || hecha(m, FR, modo);
   function lote(fn) { graba = []; sonando = []; try { fn(); return graba; } finally { graba = null; sonando = []; } }
   function mezcla(ev, dur) {
     const x = new Float32Array(Math.ceil(dur * FR)), cola = 0.012 * FR; let p = 0;
@@ -53,23 +60,25 @@
   S.desbloquear = function () { if (libre || !S.soloUno()) return; libre = true; for (let i = 0; i < 6; i++) { varios[i] = varios[i] || new Audio(); toca(varios[i], mezcla([], 0.05), true); } rep = S.el = rep || new Audio(); if (!rep.dataset.u) toca(rep, mezcla([], 0.05), true); };
   /* Antes de escuchar: un motor nuevo, por si el anterior se quedó parado al salir de la app. */
   S.grabar = function () { if (S.soloUno() && !Mic.activo && ctx) { ctx.close().catch(() => { }); ctx = null; for (const k in cache) delete cache[k]; } };
-  S.nota = function (midi, cuando, vol) {
-    if (graba) { const e = { y: onda(midi), i: cuando, v: vol || 0.5, fin: Infinity, stop: t => e.fin = t }; graba.push(e); return e; }
-    if (S.soloUno()) { const a = varios[turnoNota % 6] = varios[turnoNota % 6] || new Audio(); turnoNota++; toca(a, mezcla(lote(() => S.nota(midi, 0.005, vol)), 2.6), true); return a; }
+  S.nota = function (midi, cuando, vol, modo) {
+    if (graba) { const e = { y: onda(midi, modo), i: cuando, v: vol || 0.5, fin: Infinity, stop: t => e.fin = t }; graba.push(e); return e; }
+    if (S.soloUno()) { const a = varios[turnoNota % 6] = varios[turnoNota % 6] || new Audio(); turnoNota++; toca(a, mezcla(lote(() => S.nota(midi, 0.005, vol, modo)), 2.6), true); return a; }
     const c = S.ctx();
-    if (!cache[midi]) { const y = M.cuerda(midi, c.sampleRate, 2.6); const b = c.createBuffer(1, y.length, c.sampleRate); b.copyToChannel(y, 0); cache[midi] = b; }
-    const s = c.createBufferSource(), g = c.createGain(); s.buffer = cache[midi]; g.gain.value = vol || 0.5; s.connect(g); g.connect(salida); s.start(cuando || 0); return s;
+    const k = midi + (modo || ''); if (!cache[k]) { const y = hecha(midi, c.sampleRate, modo); const b = c.createBuffer(1, y.length, c.sampleRate); b.copyToChannel(y, 0); cache[k] = b; }
+    const s = c.createBufferSource(), g = c.createGain(); s.buffer = cache[k]; g.gain.value = vol || 0.5; s.connect(g); g.connect(salida); s.start(cuando || 0); return s;
   };
   let sonando = [];
-  S.rasguear = function (acorde, cuando, arriba, tono) {
-    if (!graba && S.soloUno()) { uno(lote(() => S.rasguear(acorde, 0.01, arriba, tono)), 2.7); D.midis(acorde).forEach((v, i) => v != null && setTimeout(() => Mastil.vibrar(i), i * 14)); return; }
+  S.rasguear = function (acorde, cuando, arriba, tono, modo) {
+    if (!graba && S.soloUno()) { uno(lote(() => S.rasguear(acorde, 0.01, arriba, tono, modo)), 2.7); D.midis(acorde).forEach((v, i) => v != null && setTimeout(() => Mastil.vibrar(i), i * 14)); return; }
     const c = graba ? null : S.ctx(), t = cuando || c.currentTime + 0.01;
     sonando.forEach(s => { try { s.stop(t + 0.03); } catch (e) { } }); sonando = [];
     let m = D.midis(acorde).map((v, i) => [v, i]).filter(q => q[0] != null);
     if (arriba) m = m.reverse().slice(0, 4);
-    m.forEach(([v], i) => sonando.push(S.nota(v + (tono || 0), t + i * 0.014, arriba ? 0.26 : 0.36)));
+    m.forEach(([v], i) => sonando.push(S.nota(v + (tono || 0), t + i * 0.014, arriba ? 0.26 : 0.36, modo)));
     if (!graba) setTimeout(() => m.forEach(([, i], k) => setTimeout(() => Mastil.vibrar(i), k * 14)), Math.max(0, (t - c.currentTime) * 1000));
   };
+  /* Una frase de datos.js: suena la nota i de l en el instante t. dur: lo que dura cada paso; la nota calla al llegar la siguiente en su cuerda. */
+  S.paso = function (l, i, t, dur) { (l[i] || []).forEach((n, j) => { let k = 1; while (k < 6 && !(l[(i + k) % l.length] || []).some(q => q.c === n.c)) k++; const m = D.CUERDAS[n.c] + n.f, s = S.nota(m, t + j * 0.012, n.m === 'h' || n.m === 'q' ? 0.42 : 0.5, n.m); s.stop(t + k * dur + 0.02); }); };
   S.clic = function (cuando, fuerte) {
     if (graba) { const n = Math.round(FR * 0.045), f = fuerte ? 1900 : 1300, y = new Float32Array(n); for (let k = 0; k < n; k++) y[k] = Math.sin(2 * Math.PI * f * k / FR) * Math.exp(-k / FR * 140); graba.push({ y, i: cuando, v: fuerte ? 0.5 : 0.3, fin: Infinity }); return; }
     const c = S.ctx(), o = c.createOscillator(), g = c.createGain(); o.frequency.value = fuerte ? 1900 : 1300;

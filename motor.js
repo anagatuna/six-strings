@@ -213,16 +213,45 @@
     const k = Math.max(1, Math.round(sr / 12000)), n = Math.floor(L / k), y = new Float32Array(n), r = sr / k;
     for (let i = 0; i < n; i++) { let a = 0; for (let j = 0; j < k; j++) a += x[i * k + j]; y[i] = a / k - med; }
     const parecido = (z, t, N) => { let a = 0, m = 0; for (let i = 0; i < N; i++) { const p = z[i] - (z === x ? med : 0), q = z[i + t] - (z === x ? med : 0); a += p * q; m += p * p + q * q; } return m ? 2 * a / m : 0; };
-    const max = Math.min(n >> 1, Math.ceil(r / 60)), min = Math.max(2, Math.floor(r / 1100)), d = new Float64Array(max + 2); for (let t = 0; t <= max + 1; t++) d[t] = parecido(y, t, n - max - 1);
+    const max = Math.min(n >> 1, Math.ceil(r / 50)), min = Math.max(2, Math.floor(r / 1100)), d = new Float64Array(max + 2); for (let t = 0; t <= max + 1; t++) d[t] = parecido(y, t, n - max - 1);
     let t = 1; while (t < max && d[t] > 0) t++; const ps = []; let top = 0;
     for (t = Math.max(t, min); t <= max; t++) if (d[t] > 0 && d[t] > d[t - 1] && d[t] >= d[t + 1]) { ps.push(t); top = Math.max(top, d[t]); }
-    if (top < 0.75) return null; const p0 = ps.find(q => d[q] >= top * 0.9) * k, N = L - Math.ceil(sr / 60) - 2 * k - 2;
+    if (top < 0.75) return null; const p0 = ps.find(q => d[q] >= top * 0.9) * k, N = L - Math.ceil(sr / 50) - 2 * k - 2;
     let b = -1, p = p0; const fino = {}; const v = q => fino[q] != null ? fino[q] : fino[q] = parecido(x, q, N); for (let q = Math.max(2, p0 - k - 1); q <= p0 + k + 1; q++) if (v(q) > b) { b = v(q); p = q; }
     const cima = q => { const a = v(q - 1), h = v(q), c = v(q + 1); return q + 0.5 * (a - c) / (a - 2 * h + c || 1); }; let per = cima(p);
     /* Se mide sobre varias vibraciones seguidas: el error se reparte entre todas. */
     for (const K of [2, 4, 8]) { if (K * per > L * 0.4) break; const z = Math.round(K * per), M2 = L - z - 6; let w = -1, q = z; const g = {}, u = t => g[t] != null ? g[t] : g[t] = parecido(x, t, M2); for (let t = z - 3; t <= z + 3; t++) if (u(t) > w) { w = u(t); q = t; } if (w < b * 0.85 || Math.abs(q - z) === 3) break; const a1 = u(q - 1), c1 = u(q + 1); per = (q + 0.5 * (a1 - c1) / (a1 - 2 * w + c1 || 1)) / K; }
     const f = sr / per, exacta = 69 + 12 * Math.log2(f / 440), m = Math.round(exacta);
     return { f, midi: m, cents: Math.round((exacta - m) * 100), exacta, clara: b };
+  };
+
+  /* Decide qué cuerda suena y si está afinada. cu: notas de las seis cuerdas. Va aparte de la pantalla para poder probarlo.
+     Una cuerda recién pulsada sube un poco y luego se asienta: no se mira el ataque, se usa la mediana del último cuarto de segundo,
+     y solo queda lista al juntar 0.8 s dentro de ±3.5 cents, aunque sea en dos pulsadas. Si se queda cerca pero fuera, ese tiempo se va perdiendo. */
+  M.afinador = function (cu) {
+    const A = { fija: null, obj: null, cents: null, bien: false, parte: 0, listas: new Set() }; let v = [], otra = null, van = 0, salto = 0, visto = 0, mal = 0, suma = 0, ult = 0;
+    A.limpia = sigue => { v = []; A.cents = null; A.bien = false; salto = mal = 0; if (!sigue) A.parte = suma = 0; };
+    /* h: lo que da M.altura (o null); t: ahora, en ms; ataque: ms desde el último golpe. Devuelve 'nada', 'calla', 'oye' o 'lista' (la primera vez). */
+    A.oye = function (h, t, ataque) {
+      if (!h || h.clara < 0.9 || ataque < 130) { if (visto && t - visto > 1500) { visto = 0; A.limpia(true); return 'calla'; } return 'nada'; }
+      let x = h.exacta; if (A.fija != null) while (x - A.fija > 7) x -= 12;
+      const cerca = cu.reduce((a, b) => Math.abs(b - x) < Math.abs(a - x) ? b : a); if (A.fija == null && Math.abs(cerca - x) > 6) return 'nada';
+      if (A.fija != null) A.obj = A.fija;
+      else if (A.obj == null) { A.limpia(); A.obj = cerca; }
+      else if (cerca !== A.obj && Math.abs(A.obj - x) - Math.abs(cerca - x) > 1) { if (otra !== cerca) { otra = cerca; van = 0; } if (++van < 4) return 'nada'; A.limpia(); A.obj = cerca; }
+      if (cerca === A.obj) { otra = null; van = 0; }
+      /* Un salto suelto es un error de lectura; si dura, la cuerda cambió de verdad. */
+      if (v.length && Math.abs(v[v.length - 1].x - x) > 0.4) { if (!salto) salto = t; if (t - salto < 120) return 'nada'; A.limpia(true); }
+      salto = 0; visto = t; v.push({ x, t }); while (v[0].t < t - 240) v.shift();
+      const o = v.map(q => q.x).sort((a, b) => a - b), med = o[o.length >> 1], c = (med - A.obj) * 100, baile = (o[Math.floor(o.length * 0.85)] - o[Math.floor(o.length * 0.15)]) * 100;
+      A.cents = A.cents == null || Math.abs(c - A.cents) > 25 ? c : A.cents + (c - A.cents) * 0.5;
+      const a = Math.abs(A.cents), antes = A.bien; A.bien = v.length > 4 && a <= (antes ? 5 : 3) && baile < 9;
+      const dt = Math.min(60, t - ult); ult = t; suma = Math.max(0, suma + (A.bien && a <= 3.5 ? dt : ataque < 600 ? 0 : a > 5 ? -3 * dt : -dt)); A.parte = Math.min(1, suma / 800);
+      if (A.bien) { mal = 0; if (A.parte === 1 && !A.listas.has(A.obj)) { A.listas.add(A.obj); return 'lista'; } }
+      else if (a > 8 && A.listas.has(A.obj)) { if (!mal) mal = t; if (t - mal > 700) { A.listas.delete(A.obj); mal = 0; } } else mal = 0;
+      return 'oye';
+    };
+    return A;
   };
 
   /* ---------- Cuerda pulsada (Karplus-Strong) ---------- */

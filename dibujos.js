@@ -52,18 +52,58 @@
     for (let i = 0; i < 5; i++) s += re(X(i) - 2, des === 1 && !i ? 7 : 4, des === 1 && !i ? '#ece7d5' : '#a9aca5') + (i < 5 ? tx(fx(X(i) + 31), 175, des + i, { s: 15, f: o.traste === des + i || (o.dedos || []).some(d => d[1] === des + i) ? A : S }) : '');
     for (let i = 0; i < 6; i++) { const y = 145 - i * 22, v = o.cuerda === i; s += `<path d="M0 ${y}H${W}" stroke="${v ? '#4aa3ff' : i < 3 ? '#d8b679' : '#e3e7e6'}" stroke-width="${(v ? 5.5 : 3.6) - i * 0.45}" class="${v ? 'late' : ''}"/>`; if (v) s += bola(fx(16), y, 11, 6 - i, A); }
     if (o.capo) s += `<rect x="${fx(X(o.capo - des) + 42) - 8}" y="14" width="16" height="152" rx="8" fill="${A}"/>`;
-    (o.dedos || []).forEach(([d, f]) => s += bola(fx(X(f - des) + 33), 145 - (o.capo ? 22 * d : 0), 14, d, A));
+    (o.dedos || []).forEach(([d, f, c]) => s += bola(fx(X(f - des) + 33), 145 - (c != null ? 22 * c : o.capo ? 22 * d : 0), 14, d, A));
     return svg(W, 182, s, 'dib-ancho', 'Guitar neck');
   };
   /* Dedo sobre la cuerda, de lado: mal a la izquierda, bien a la derecha. */
   Dib.yema = function (q) {
     const u = (x, dx, giro, ok) => `<g transform="translate(${x} 0)"><rect x="6" y="112" width="144" height="26" rx="6" fill="#7a4b35"/><rect x="24" y="100" width="7" height="14" rx="3" fill="#8e9189"/><rect x="124" y="100" width="7" height="14" rx="3" fill="#8e9189"/><path d="M6 98H${dx}L${dx} 104L127 98H150" fill="none" stroke="${T}" stroke-width="2.500"/><g transform="translate(${dx} 103) rotate(${giro})"><rect x="-13" y="-82" width="26" height="82" rx="13" fill="${ok ? A : '#c9a48c'}"/></g>${bola(78, 160, 14, ok ? '✓' : '×', ok ? '#1f7a37' : '#c4001a')}</g>`;
+    /* Apoyado sin apretar: la cuerda sigue recta. */
+    if (q === 'roza') { const r = (x, y, ok) => `<g transform="translate(${x} 0)"><rect x="6" y="112" width="144" height="26" rx="6" fill="#7a4b35"/><rect x="24" y="100" width="7" height="14" rx="3" fill="#8e9189"/><rect x="124" y="100" width="7" height="14" rx="3" fill="#8e9189"/><path d="M6 98H${ok ? 150 : 78}${ok ? '' : 'L78 106L127 98H150'}" fill="none" stroke="${T}" stroke-width="2.500"/><rect x="65" y="${y - 82}" width="26" height="82" rx="13" fill="${ok ? A : '#c9a48c'}"/>${bola(78, 160, 14, ok ? '✓' : '×', ok ? '#1f7a37' : '#c4001a')}</g>`; return svg(330, 178, r(4, 105, 0) + r(170, 97, 1), 'dib-ancho', 'Finger resting on the string'); }
     return svg(330, 178, q === 'cerca' ? u(4, 48, 0) + u(170, 110, 0, 1) : u(4, 100, -68) + u(170, 108, 0, 1), 'dib-ancho', 'Finger on the string');
   };
   Dib.ritmo = function (p, en) {
     let s = ''; [...p].forEach((c, i) => { const x = 21 + i * 41, v = !en || en.includes(i), col = v ? A : G; if (en && v) s += `<rect x="${x - 19}" y="8" width="38" height="128" rx="14" fill="#e8f1fb"/>`;
       s += c === '-' ? (en && v ? `<path d="M${x} 28V82M${x - 9} 72L${x} 84L${x + 9} 72" fill="none" stroke="${A}" stroke-width="3" stroke-dasharray="3 6" ${i % 2 ? `transform="rotate(180 ${x} 56)"` : ''}/>` : `<circle cx="${x}" cy="56" r="3" fill="${G}"/>`) : `<path d="M${x} 24V84M${x - 11} 72L${x} 86L${x + 11} 72" fill="none" stroke="${col}" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" ${c === 'U' ? `transform="rotate(180 ${x} 55)"` : ''}/>`; s += tx(x, 122, i % 2 ? '&' : i / 2 + 1, { s: 19, f: v ? A : S }); });
     return svg(330, 142, s, 'dib-ancho', 'Strumming pattern');
+  };
+  /* Frase en tablatura, con la nota de ahora encendida. pie: 'pua' (flechas) o letras separadas por espacios. */
+  Dib.frase = function (t, k, pie) {
+    const l = D.frase(t), alza = /[hq]( |$)/.test(t) ? 14 : 0, abajo = (pie || /p( |$|\+)/.test(t) ? 182 : 162) + alza, X = i => 50 + i * 36, Y = c => 26 + alza + (5 - c) * 21, le = pie && pie !== 'pua' ? pie.split(' ') : null; let s = k != null && k >= 0 ? `<rect x="${X(k) - 17}" y="10" width="34" height="${abajo - 18}" rx="12" fill="#e8f1fb"/>` : '';
+    for (let c = 0; c < 6; c++) s += `<path d="M24 ${Y(c)}H326" stroke="${G}" stroke-width="${(2.6 - c * 0.28).toFixed(1)}"/>` + tx(11, Y(c) + 5, App.nom('EADGBE'[c]), { s: App.datos.latino ? 11 : 13, f: S });
+    l.forEach((q, i) => {
+      const v = i === k; (q || []).forEach(n => { const y = Y(n.c), tt = n.m === 'x' ? '×' : String(n.f);
+        if (/[hqs]/.test(n.m) && i) { const a = X(i - 1), h = X(i); s += n.m === 's' ? `<path d="M${a + 12} ${y + 5}L${h - 12} ${y - 5}" stroke="${A}" stroke-width="2.500" stroke-linecap="round"/>` : `<path d="M${a + 4} ${y - 12}Q${(a + h) / 2} ${y - 26} ${h - 4} ${y - 12}" fill="none" stroke="${A}" stroke-width="2.200"/>` + tx((a + h) / 2, y - 23, n.m === 'h' ? 'H' : 'P', { s: 12, w: 700, f: A }); }
+        s += `<rect x="${X(i) - 11}" y="${y - 10}" width="22" height="20" rx="7" fill="${v ? A : '#fff'}"/>` + tx(X(i), y + 6, tt, { s: 17, w: 700, f: v ? '#fff' : T });
+        if (n.m === 'b') s += `<path d="M${X(i) + 11} ${y - 2}Q${X(i) + 24} ${y - 4} ${X(i) + 24} ${y - 20}M${X(i) + 19} ${y - 15}L${X(i) + 24} ${y - 21}L${X(i) + 29} ${y - 15}" fill="none" stroke="${A}" stroke-width="2.200" stroke-linecap="round" stroke-linejoin="round"/>`; });
+      if ((q || []).some(n => n.m === 'p')) s += tx(X(i), 154 + alza, 'PM', { s: 12, w: 700, f: v ? A : S });
+      if (q && pie === 'pua') s += `<path d="M${X(i)} 144V160M${X(i) - 5} 154L${X(i)} 161L${X(i) + 5} 154" fill="none" stroke="${v ? A : S}" stroke-width="2.500" stroke-linecap="round" stroke-linejoin="round" ${i % 2 ? `transform="rotate(180 ${X(i)} 152.500)"` : ''}/>`;
+      if (le && le[i] !== '-') s += tx(X(i), 157 + alza, le[i], { s: 14, w: 700, f: v ? A : S });
+      s += tx(X(i), abajo, i % 2 ? '&' : i / 2 + 1, { s: 15, f: v ? A : S });
+    });
+    return svg(334, abajo + 8, s, 'dib-ancho dib-frase', 'Tab');
+  };
+  /* Palm mute: la mano sobre el puente, vista de frente. */
+  Dib.puente = function (q) {
+    const ok = q === 'bien', x = ok ? 74 : 150; let s = `<rect x="4" y="16" width="322" height="150" rx="22" fill="#d8b27c"/><circle cx="252" cy="91" r="44" fill="${T}"/><rect x="40" y="38" width="30" height="106" rx="6" fill="#5b3a2c"/><rect x="60" y="44" width="5" height="94" rx="2" fill="#ece7d5"/>`;
+    for (let i = 0; i < 6; i++) s += `<path d="M62 ${58 + i * 13}H326" stroke="${i < 3 ? '#7d6331' : '#8d9190'}" stroke-width="${3.2 - i * 0.35}"/>`;
+    s += `<g transform="translate(${x} 0)"><rect x="-15" y="42" width="32" height="104" rx="16" fill="${ok ? A : '#c9a48c'}" opacity=".9"/><path d="M4 56Q46 40 88 74" fill="none" stroke="${ok ? A : '#c9a48c'}" stroke-width="20" stroke-linecap="round" opacity=".9"/><path d="M84 66L104 72L90 90Z" fill="#fff" stroke="${T}" stroke-width="2"/></g>` + bola(300, 146, 14, ok ? '✓' : '×', ok ? '#1f7a37' : '#c4001a') + tx(55, 158, 'Bridge', { s: 13, f: '#5b3a2c' });
+    return svg(330, 178, s, 'dib-ancho', 'Hand on the bridge');
+  };
+  /* La púa entre el pulgar y el índice; a la derecha, cuánto asoma. */
+  Dib.pua = function (q) {
+    const pu = (x, y, k) => `<path d="M${x - 26 * k} ${y - 26 * k}Q${x} ${y - 40 * k} ${x + 26 * k} ${y - 26 * k}Q${x + 24 * k} ${y + 8 * k} ${x} ${y + 34 * k}Q${x - 24 * k} ${y + 8 * k} ${x - 26 * k} ${y - 26 * k}Z" fill="${A}"/>`;
+    const mano = (x, y, k) => `<path d="M${x - 96 * k} ${y - 34 * k}Q${x - 30 * k} ${y - 52 * k} ${x + 22 * k} ${y - 12 * k}" fill="none" stroke="#e8c4a6" stroke-width="${34 * k}" stroke-linecap="round"/>` + pu(x, y + 14 * k, k) + `<path d="M${x - 100 * k} ${y + 10 * k}Q${x - 50 * k} ${y + 6 * k} ${x + 4 * k} ${y - 8 * k}" fill="none" stroke="#c9a48c" stroke-width="${32 * k}" stroke-linecap="round"/>`;
+    if (q === 'mano') return svg(330, 178, mano(190, 88, 1.35), 'dib-ancho', 'Pick between thumb and index');
+    const u = (x, y, ok) => `<g transform="translate(${x} 0)">${pu(80, y, 0.95)}<rect x="28" y="34" width="104" height="42" rx="21" fill="#c9a48c"/><path d="M8 122H152" stroke="${T}" stroke-width="3"/>${bola(80, 158, 14, ok ? '✓' : '×', ok ? '#1f7a37' : '#c4001a')}</g>`;
+    return svg(330, 178, u(2, 88, 0) + u(168, 58, 1), 'dib-ancho', 'How much pick to show');
+  };
+  /* Consejos para practicar. */
+  Dib.idea = function (q) {
+    if (q === 'dias') return svg(330, 150, ['M', 'T', 'W', 'T', 'F', 'S', 'S'].map((x, i) => tx(33 + i * 44, 44, x, { s: 16, f: S }) + bola(33 + i * 44, 78, 17, '✓', i < 6 ? '#1f7a37' : A)).join('') + tx(165, 132, '10 min', { s: 22, w: 700 }), 'dib-ancho', 'A little every day');
+    if (q === 'vuelta') return svg(330, 170, `<rect x="30" y="52" width="92" height="70" rx="20" fill="#e8f1fb"/><rect x="208" y="52" width="92" height="70" rx="20" fill="#e8f1fb"/>${tx(76, 98, App.nom('G'), { s: 34, w: 700, f: A })}${tx(254, 98, App.nom('D'), { s: 34, w: 700, f: A })}<path d="M100 40Q165 4 230 40M219 28L232 41L215 46M230 134Q165 170 100 134M111 146L98 133L115 128" fill="none" stroke="${T}" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>`, 'dib-ancho', 'Repeat two chords');
+    const p = (g, r) => { const a = g / 57.3; return `${(165 + r * Math.sin(a)).toFixed(1)} ${(146 - r * Math.cos(a)).toFixed(1)}`; }, arco = (a, z, c) => `<path d="M${p(a, 108)}A108 108 0 0 1 ${p(z, 108)}" fill="none" stroke="${c}" stroke-width="20"/>`;
+    return svg(330, 176, arco(-80, -28, '#1f7a37') + arco(-24, 24, G) + arco(28, 80, G) + `<path d="M165 146L${p(-54, 84)}" stroke="${T}" stroke-width="7" stroke-linecap="round"/><circle cx="165" cy="146" r="11" fill="${T}"/>` + tx(58, 172, 'Slow', { s: 16, f: '#1f7a37', w: 700 }) + tx(272, 172, 'Fast', { s: 16, f: S }), 'dib-ancho', 'Slow speed');
   };
   /* Guitarra sobre la pierna, con lo importante marcado. */
   Dib.cuerpo = function (q) {
@@ -77,7 +117,7 @@
     const ac = (n, l, i, ant, parte) => { const q = l[i]; return `<div class="dib-dos">${Dib.acorde(n, l, i, ant, parte)}<div><b class="${(ant || '').length + n.length > (ant ? 5 : 4) ? 'largo' : ''}">${ant ? App.nom(ant) + '<i>→</i>' : ''}${App.nom(n)}</b>${Dib.mano(q && (q.d || q.alza))}${Dib.tab(n, l, i, parte)}</div></div>`; };
     if (c && c.n) return ac(c.n, ps, k, c.ant);
     if (p.ac) return ac(p.ac, D.pasos(p.ac), null, null, p.parte);
-    if (p.mano != null) return Dib.mano(p.mano, 1); if (p.yema) return Dib.yema(p.yema); if (p.ritmo) return Dib.ritmo(p.ritmo, p.en); if (p.cuerpo) return Dib.cuerpo(p.cuerpo); return Dib.mastil(p);
+    if (p.frase) return Dib.frase(p.frase, null, p.pie); if (p.puente) return Dib.puente(p.puente); if (p.pua) return Dib.pua(p.pua); if (p.idea) return Dib.idea(p.idea); if (p.mano != null) return Dib.mano(p.mano, 1); if (p.yema) return Dib.yema(p.yema); if (p.ritmo) return Dib.ritmo(p.ritmo, p.en); if (p.cuerpo) return Dib.cuerpo(p.cuerpo); return Dib.mastil(p);
   };
   Dib.fichas = g => `<div class="fichas">${[['Finger', g.d], [g.c.length > 1 ? 'Strings' : 'String', g.c.length > 1 ? `${6 - g.c[0]}–${6 - g.c[g.c.length - 1]}` : 6 - g.c[0]], ['Fret', g.f]].map(([a, b]) => `<div>${a}<strong>${b}</strong></div>`).join('')}</div>`;
 })();
