@@ -20,7 +20,7 @@ export async function videos(req, env, u, di, clave) {
   if (u.pathname !== '/video') return; const y = await deSesion(env, req); if (!y) return di({ error: 'Sign in again' }, 401); const q = (s, ...x) => env.DB.prepare(s).bind(...x);
   if (req.method === 'GET') {
     const t = u.searchParams.get('t') || '', a = u.searchParams.get('a') || '', dur = +u.searchParams.get('dur'), k = clave(t, a); if (!k || !(dur > 0) || t.length > 200 || a.length > 200) return di({ error: 'Bad song' }, 400);
-    const ya = await q('SELECT lista FROM videos WHERE clave = ? AND dur BETWEEN ? AND ? AND (elegido = 1 OR fecha > unixepoch() - ?) ORDER BY elegido DESC, fecha DESC LIMIT 1', k, dur - 4, dur + 4, 30 * DIA).first(); if (ya) return di({ lista: JSON.parse(ya.lista) });
+    const ya = await q('SELECT lista FROM videos WHERE clave = ? AND dur BETWEEN ? AND ? AND ((elegido = 1 AND ? = 0) OR (elegido = 0 AND fecha > unixepoch() - ?)) ORDER BY elegido DESC, fecha DESC LIMIT 1', k, dur - 4, dur + 4, u.searchParams.get('mas') ? 1 : 0, 30 * DIA).first(); if (ya) return di({ lista: JSON.parse(ya.lista) });
     if (!env.YOUTUBE) return di({ lista: [], sin: true }); const n = await q('SELECT COUNT(*) n FROM videos WHERE usuario = ? AND elegido = 0 AND fecha > unixepoch() - ?', y.id, DIA).first(); if (n.n >= TOPE) return di({ lista: [], sin: true });
     const l = await busca(env, { t, a, dur }); if (!l) return di({ lista: [], sin: true });
     await env.DB.batch([q('DELETE FROM videos WHERE elegido = 0 AND fecha < unixepoch() - ?', 30 * DIA), q('INSERT INTO videos (clave, dur, lista, elegido, usuario) VALUES (?, ?, ?, 0, ?)', k, dur, JSON.stringify(l), y.id)]); return di({ lista: l });

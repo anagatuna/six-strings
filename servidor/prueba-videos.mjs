@@ -9,4 +9,5 @@ assert.equal((await da(200, {}))[0], 401); assert.equal((await da(0))[0], 400); 
 await da(); await da(202); assert.equal(+await (await fetch(F + '/yt/n')).text(), n0 + 1, 'una sola búsqueda');
 for (const b of [{}, { t: 'Demo', a: S + ' Ana', dur: 200, id: '<b>' }, { t: 'Demo', a: S + ' Ana', dur: 0, id: 'M7lc1UVf-VE' }]) assert.equal(await pon(b), 400);
 assert.equal(await pon({ t: 'Demo', a: S + ' Ana', dur: 200, id: 'zzzzzzzzzzz' }), 201); assert.deepEqual((await da(201))[1].lista, [{ id: 'zzzzzzzzzzz' }], 'manda lo escogido'); assert.equal((await da(240))[1].lista[0]?.id === 'zzzzzzzzzzz', false, 'otra grabación');
+{ const r = await (await fetch(U + '/video?' + new URLSearchParams({ t: 'Demo', a: S + ' Ana', dur: 200, mas: 1 }), { headers: H })).json(); assert(r.lista.every(v => v.id !== 'zzzzzzzzzzz'), 'las opciones no son lo escogido'); }
 await fetch(U + '/cuenta', { method: 'DELETE', headers: H }); console.log('Videos: todo bien.');

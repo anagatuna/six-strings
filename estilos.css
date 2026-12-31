@@ -236,7 +236,15 @@ body:has(.hoja) .pestanas { display: none; }
 .google, .google:hover { width: 100%; min-height: 50px; background: #fff; color: #1f1f1f; border: 1px solid #747775; gap: 12px; } .google:hover { background: #f8faff; } .google svg { width: 20px; height: 20px; flex: none; }
 .quien { min-width: 0; display: grid; } .quien small { font-size: 14px; color: var(--suave); overflow: hidden; text-overflow: ellipsis; } .renglon.rojo, .renglon.rojo:hover { color: var(--mal); }
 
-/* Tocar con YouTube: el video queda a la vista arriba y la letra pasa por debajo */
-.video { position: sticky; top: var(--barra); z-index: 3; margin: 0 calc(var(--lado) * -1) 8px; padding: 8px 0; background: var(--niebla); } .video[hidden] { display: none; }
-.video iframe { display: block; width: 100%; max-width: clamp(356px, 50vh, 480px); aspect-ratio: 16 / 9; min-height: 200px; margin: 0 auto; border: 0; background: #000; } @media (min-width: 440px) { .video iframe { border-radius: 16px; } }
+/* Tocar con YouTube: el video va abajo, junto a los acordes, y la letra se queda con el resto. YouTube pide al menos 200 x 200 y nada encima. */
+.video { flex: none; width: 200px; height: 200px; } .video[hidden] { display: none; } .video iframe { display: block; width: 100%; height: 100%; border: 0; border-radius: 14px; background: #000; }
+.hoja:has(+ .atril .video:not([hidden])) { padding-bottom: 350px; } body:has(.video:not([hidden])) #aviso { bottom: calc(316px + env(safe-area-inset-bottom)); }
+.abajo:has(.video:not([hidden])) { display: flex; gap: 12px; align-items: center; margin-bottom: 4px; } .video:not([hidden]) + .dos-ac { flex: 1; min-width: 0; }
+@media (min-width: 640px) { .video { width: 356px; } .abajo:has(.video:not([hidden])) { gap: 20px; } }
+@media (max-width: 639px) {
+  .video:not([hidden]) + .dos-ac { flex-direction: column; align-items: stretch; justify-content: space-between; gap: 8px; height: 200px; } .video:not([hidden]) + .dos-ac .ya-ac { flex-direction: row; justify-content: space-between; padding: 6px 6px 6px 12px; } .video:not([hidden]) + .dos-ac .ya-ac .diagrama { width: 56px; }
+  .video:not([hidden]) + .dos-ac .sig-ac { flex: none; } .video:not([hidden]) + .dos-ac :is(.dg2, .luego) { display: none; } .video:not([hidden]) + .dos-ac .sig-ac > div:last-child { display: grid; grid-template-columns: auto 1fr; column-gap: 8px; align-items: baseline; padding: 0 4px; } .video:not([hidden]) + .dos-ac .sig-ac progress { grid-column: 1 / -1; width: 100%; }
+  .video:not([hidden]) + .dos-ac .play { width: 100%; height: 48px; border-radius: 24px; display: grid; place-items: center; }
+}
+@media (max-height: 520px) { .atril:has(.video:not([hidden])) .golpes-b { display: none; } }
 .pone { margin: 0 0 14px; } .pone .lista { margin: 0 -20px 12px; border-radius: 0; } .pone form { margin-top: 12px; } .pone form input { flex: 1 1 180px; min-width: 0; } .cambia { display: block; margin: 0 0 10px; }
