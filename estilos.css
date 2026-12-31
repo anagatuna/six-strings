@@ -258,3 +258,18 @@ body:has(.hoja) .pestanas { display: none; }
   .hoja:has(.video:not([hidden])) + .atril .ya-ac { flex-direction: row; gap: 10px; padding: 5px 5px 5px 12px; border-radius: 14px; } .hoja:has(.video:not([hidden])) + .atril .ya-ac .diagrama { width: 46px; } .hoja:has(.video:not([hidden])) + .atril .play { width: 50px; height: 50px; }
 }
 .pone { margin: 0 0 14px; } .pone .lista { margin: 0 -20px 12px; border-radius: 0; } .pone form { margin-top: 12px; } .pone form input { flex: 1 1 180px; min-width: 0; } .cambia { display: block; margin: 0 0 10px; }
+
+/* Por aprender, aprendidas y artistas */
+.apunta, .apunta:hover, .ama, .ama:hover { flex: none; width: 44px; min-height: 56px; padding: 0; margin-right: 6px; background: none; border-radius: 12px; color: #8e8e93; display: grid; place-items: center; } .ama, .ama:hover { margin-right: -4px; }
+.ama.ama[aria-pressed=true], .ama.ama[aria-pressed=true]:hover { color: #e0245e; background: none; } [aria-pressed=true]:is(.ama, .e3) svg { fill: currentColor; } .editando-l .ama { display: none; }
+.nivt { display: none; } @media (max-width: 600px) { .lista:not(.pistas) .tit + .niv { display: none; } .nivt { display: inline; } .propias .seg > * { font-size: 14px; padding: 6px 4px; } .propias .seg small { margin-left: 4px; } }
+.apunta svg, .ama svg, .apunte svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linejoin: round; stroke-linecap: round; }
+.apunta.e1, .apunta.e1:hover { color: var(--azul2); } .apunta.e2, .apunta.e2:hover { color: var(--bien); } .editando-l .apunta { display: none; }
+.lista li:has(> .apunta) > :is(a, .renglon, .pista) { padding-right: 6px; } .lista li:has(> .apunta) > :is(a, .renglon, .pista)::after { display: none; }
+.lista li > button.renglon[data-abre] { flex: 1; width: auto; } .lista li > .pista[data-abre] { flex: 1; min-width: 0; width: auto; }
+.herr { display: flex; align-items: center; gap: 10px; } .herr select { min-height: 36px; font-size: 15px; } .tith:has(.herr) { align-items: center; margin: 32px 0 12px; } .tith:has(.herr) h2 { margin: 0; } .propias .seg small { color: var(--suave); font-size: 13px; font-weight: 500; margin-left: 6px; } .propias .vacia { margin: 4px 16px 0; }
+.apunte { display: flex; flex-wrap: wrap; gap: 8px; margin: 10px 0 0; } .apunte button { min-height: 38px; padding: 4px 14px 4px 10px; font-size: 15px; font-weight: 500; display: inline-flex; align-items: center; gap: 6px; } .apunte svg { width: 20px; height: 20px; color: var(--suave); }
+.apunte.apunte button[aria-pressed=true] { background: var(--palido); color: #0059b3; } .apunte.apunte button.e3[aria-pressed=true] { background: #fdeaf0; color: #b0174a; } .apunte .e3[aria-pressed=true] svg { color: #e0245e; } .apunte .e1[aria-pressed=true] svg { color: var(--azul2); } .apunte.apunte button.e2[aria-pressed=true] { background: #dff1e3; color: #1b6a30; } .apunte .e2[aria-pressed=true] svg { color: var(--bien); } #vista > .apunte { margin-bottom: 16px; }
+.buscador input.filtra { padding-right: 16px; } .artistas li[hidden], .artistas li:nth-child(1 of :not([hidden]))::before { display: none; } .artistas, .portada + .propias { max-width: none; }
+.migrupo .o { border-top: 1px solid var(--control); margin-top: 20px; padding-top: 18px; } .migrupo .o h3 { margin: 0 0 12px; }
+.migrupo .codigo { font: 700 40px/1.1 var(--titulo); letter-spacing: .06em; margin: 2px 0 0; user-select: all; -webkit-user-select: all; } .migrupo .tarjeta > .suave { margin: 0; font-size: 15px; } .migrupo .tarjeta + .lista { margin-top: 12px; } .migrupo .gente { white-space: normal; text-align: right; } .migrupo form input { flex: 1 1 140px; min-width: 0; text-transform: uppercase; } .migrupo form input::placeholder { text-transform: none; }

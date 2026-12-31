@@ -9,7 +9,7 @@
   let yo = lee(K), pend = null, fallo = '';
   const KS = 'seis-cuerdas-sinc' + (yo.caja || ''); let s = { rev: 0, drev: 0, base: null, h: {}, s: {}, ...lee(KS) }; const anota = () => pon(KS, s);
   const pide = async (ruta, op = {}) => { const r = await fetch(Grupo.url + ruta, { ...op, headers: { ...(op.body ? { 'Content-Type': 'application/json' } : {}), ...(yo.token ? { Authorization: 'Bearer ' + yo.token } : {}), ...op.headers }, signal: AbortSignal.timeout(20000) }); if (!r.ok) throw Object.assign(new Error('HTTP ' + r.status), { estado: r.status }); return r.json(); };
-  const C = window.Cuenta = { hay: () => !!(ID && Grupo.url && Spotify.posible() && location.hostname !== 'anagatuna.github.io'), dentro: () => !!yo.token, cabeza: () => yo.token ? { Authorization: 'Bearer ' + yo.token } : {} };
+  const C = window.Cuenta = { hay: () => !!(ID && Grupo.url && Spotify.posible() && location.hostname !== 'anagatuna.github.io'), dentro: () => !!yo.token, id: () => yo.id, cabeza: () => yo.token ? { Authorization: 'Bearer ' + yo.token } : {} };
   const tiene = () => datos.nivel != null;
 
   /* ---------- Entrar ---------- */
@@ -27,16 +27,16 @@
       if (!v.estado || q.get('state') !== v.estado) fallo = 'That sign-in didn’t start here. Try again.';
       else if (q.has('error')) fallo = 'You weren’t signed in.';
       else { pend = { token: q.get('id_token'), nonce: v.nonce }; await canjea(); }
-    } else if (yo.token) { if (!s.ini) await primera(); else sincroniza(); }
+    } else if (yo.token) { Grupo.mira(); if (!s.ini) await primera(); else sincroniza(); }
   };
-  async function canjea(codigo) {
-    let r; try { r = await pide('/entrar', { method: 'POST', body: JSON.stringify(pend), headers: { 'X-Grupo': codigo || Grupo.clave() } }); }
-    catch (e) { if (e.estado === 409) { fallo = codigo ? 'That code isn’t right.' : ''; pend.pide = true; return false; } pend = null; fallo = e.estado === 403 ? 'This account doesn’t have access.' : e.estado === 401 ? 'Google’s answer wasn’t accepted. Try again.' : 'Couldn’t connect. Try again.'; return false; }
-    if (codigo) Grupo.clave(codigo); pend = null; fallo = '';
+  async function canjea() {
+    let r; try { r = await pide('/entrar', { method: 'POST', body: JSON.stringify(pend) }); }
+    catch (e) { pend = null; fallo = e.estado === 403 ? 'This account doesn’t have access.' : e.estado === 401 ? 'Google’s answer wasn’t accepted. Try again.' : 'Couldn’t connect. Try again.'; return false; }
+    pend = null; fallo = '';
     /* Lo que ya había en este aparato es de la primera cuenta que entra. Si entra otra persona, tiene su propio espacio. */
     const d = lee(KD); if (!d.id) pon(KD, { id: r.id }); const caja = !d.id || d.id === r.id ? '' : '-' + r.id, otra = caja !== (yo.caja || '');
     yo = { token: r.sesion, id: r.id, nombre: r.nombre, correo: r.correo, caja }; pon(K, yo);
-    if (otra) { location.reload(); await new Promise(() => { }); } await primera(); return true;
+    if (otra) { location.reload(); await new Promise(() => { }); } Grupo.mira(); await primera(); return true;
   }
   async function primera() { if (s.ini) return sincroniza(); App.vista.innerHTML = '<div class="entrada"><div class="tarjeta"><h1>Getting your songs…</h1><p class="suave">Keep this page open.</p></div></div>'; document.body.classList.add('puerta'); await sincroniza(); document.body.classList.remove('puerta'); }
 
@@ -44,10 +44,6 @@
   /* La puerta: sin cuenta no se pasa. Devuelve true si se queda en ella. */
   App.puerta = () => {
     const cierra = C.hay() && !yo.token; document.body.classList.toggle('puerta', cierra); if (!cierra) return false;
-    if (pend && pend.pide) {
-      App.vista.innerHTML = `<div class="entrada"><div class="tarjeta"><h1>Enter your invite</h1><p>Ask the friend who shared Six Strings for the group code.</p><form><input name="g" placeholder="Group code" aria-label="Group code" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" maxlength="100" required><button class="primario">Create account</button></form>${fallo ? `<p class="fallo" role="alert">${esc(fallo)}</p>` : ''}</div></div>`;
-      $('form').onsubmit = async e => { e.preventDefault(); const b = $('button'); b.disabled = true; await canjea(e.target.elements.g.value.trim()); dispatchEvent(new Event('hashchange')); }; return true;
-    }
     App.vista.innerHTML = `<div class="entrada"><div class="tarjeta"><img src="icono-192.png" alt="" width="72" height="72"><h1>${yo.id ? 'Welcome back' : 'Six Strings'}</h1><p>${yo.id ? 'Sign in to keep playing.' : tiene() ? 'Create your account to keep your songs and progress on all your devices. <strong>What’s on this one is kept.</strong>' : 'Learn guitar with the songs you love.'}</p><button class="google" data-google>${G}<span>Continue with Google</span></button>${fallo ? `<p class="fallo" role="alert">${esc(fallo)}</p>` : ''}<p class="pienota">We save your name, email, songs and progress, only to run your account.</p></div></div>`;
     $('[data-google]').onclick = google; return true;
   };
@@ -64,9 +60,10 @@
   /* b: lo último que tenían en común; m: lo de aquí; t: lo de la cuenta. */
   C.une = function (b, m, t) {
     if (!t) return { ...m }; const o = { ...m }, claves = (x, y) => new Set([...Object.keys(x || {}), ...Object.keys(y || {})]);
-    for (const k of claves(m, t)) if (!['dias', 'hechas', 'cambios'].includes(k)) o[k] = b ? (m[k] !== b[k] ? m[k] : k in t ? t[k] : m[k]) : t.nivel != null && k in t ? t[k] : m[k];
+    for (const k of claves(m, t)) if (!['dias', 'hechas', 'cambios', 'listas', 'favoritas'].includes(k)) o[k] = b ? (m[k] !== b[k] ? m[k] : k in t ? t[k] : m[k]) : t.nivel != null && k in t ? t[k] : m[k];
     o.dias = {}; for (const k of claves(m.dias, t.dias)) { const x = (m.dias || {})[k] || 0, y = (t.dias || {})[k] || 0; o.dias[k] = b ? y + Math.max(0, x - ((b.dias || {})[k] || 0)) : Math.max(x, y); }
     o.cambios = {}; for (const k of claves(m.cambios, t.cambios)) o.cambios[k] = Math.max((m.cambios || {})[k] || 0, (t.cambios || {})[k] || 0);
+    for (const g of ['listas', 'favoritas']) { o[g] = { ...m[g] }; for (const k in t[g]) if (!o[g][k] || o[g][k].m < t[g][k].m) o[g][k] = t[g][k]; } // vale lo último
     o.hechas = { ...m.hechas }; for (const k in t.hechas) if (!o.hechas[k] || o.hechas[k] === 'saltada') o.hechas[k] = t.hechas[k]; return o;
   };
   /* Pone aquí una canción de la cuenta, salvo que lo de aquí sea más nuevo. */
@@ -102,14 +99,14 @@
     })();
   }
   /* Enseña lo que llegó de otro aparato, sin interrumpir a quien está leyendo, tocando o escribiendo. */
-  function refresca(id) { const r = location.hash.slice(1) || 'hoy', f = document.activeElement; if (App.oyendo || document.body.classList.contains('puerta') || (f && /^(INPUT|TEXTAREA|SELECT)$/.test(f.tagName))) return; if (r === 'cancion/' + id || (['hoy', 'canciones', 'lecciones'].includes(r) && scrollY < 80)) dispatchEvent(new Event('hashchange')); }
+  function refresca(id) { const r = location.hash.slice(1) || 'hoy', f = document.activeElement; if (App.oyendo || document.body.classList.contains('puerta') || (f && /^(INPUT|TEXTAREA|SELECT)$/.test(f.tagName))) return; if (r === 'cancion/' + id || (['hoy', 'canciones', 'artistas', 'lecciones'].includes(r) && scrollY < 80)) dispatchEvent(new Event('hashchange')); }
   document.addEventListener('visibilitychange', () => { if (document.hidden ? reloj : Date.now() - ultima > 10000) sincroniza(); }); addEventListener('online', () => sincroniza());
 
   /* ---------- Ajustes ---------- */
   const antes = P.ajustes;
   P.ajustes = function () {
     antes(); if (!yo.token) return; const o = document.createElement('section'); o.className = 'cuenta'; $('h1').after(o);
-    o.innerHTML = `<h2>Account</h2><ul class="lista"><li><span class="renglon"><span class="quien"><strong>${esc(yo.nombre || 'Your account')}</strong><small>${esc(yo.correo)}</small></span><span class="suave" data-copia aria-live="polite">${esc(estado || 'Saved')}</span></span></li><li><button class="renglon azul" data-fuera>Sign out</button></li><li><button class="renglon azul rojo" data-quita>Delete account</button></li></ul><p class="pienota">Your songs and progress are saved to your account. Songs you read on a computer are shared with your friends: only chords, timing and strumming. Audio files stay on this device.</p>`;
+    o.innerHTML = `<h2>Account</h2><ul class="lista"><li><span class="renglon"><span class="quien"><strong>${esc(yo.nombre || 'Your account')}</strong><small>${esc(yo.correo)}</small></span><span class="suave" data-copia aria-live="polite">${esc(estado || 'Saved')}</span></span></li><li><button class="renglon azul" data-fuera>Sign out</button></li><li><button class="renglon azul rojo" data-quita>Delete account</button></li></ul><p class="pienota">Your songs and progress are saved to your account. Songs you read from Spotify are shared with everyone: only the chords and their timing. Audio files stay on this device.</p>`;
     $('[data-fuera]', o).onclick = async e => { const b = e.currentTarget; b.disabled = true; const bien = await sincroniza(); if (!bien) { b.disabled = false; return avisar('Connect to the internet first, so nothing is lost.'); } try { await pide('/sesion', { method: 'DELETE' }); } catch (x) { } delete yo.token; pon(K, yo); fallo = ''; location.hash = '#hoy'; dispatchEvent(new Event('hashchange')); };
     $('[data-quita]', o).onclick = async e => { const b = e.currentTarget; if (!b.dataset.seguro) { b.dataset.seguro = 1; b.textContent = 'Delete your account for good?'; return; } b.disabled = true; try { await pide('/cuenta', { method: 'DELETE' }); } catch (x) { b.disabled = false; return avisar('Couldn’t connect. Try again.'); }
       if (!yo.caja) localStorage.removeItem(KD); localStorage.removeItem(KS); s = { rev: 0, drev: 0, base: null, h: {}, s: {} }; yo = { caja: yo.caja }; pon(K, yo); location.hash = '#hoy'; dispatchEvent(new Event('hashchange')); avisar('Account deleted. This device still has your songs.'); };

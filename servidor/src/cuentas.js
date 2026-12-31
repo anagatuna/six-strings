@@ -21,18 +21,18 @@ export async function deGoogle(env, tok, nonce) {
 }
 export async function deSesion(env, req) {
   const m = /^Bearer ([0-9a-f]{64})$/.exec(req.headers.get('Authorization') || ''); if (!m) return null; const h = await huella(m[1]);
-  const u = await env.DB.prepare('SELECT u.id, u.nombre, u.correo, u.rev, u.drev, s.huella, s.vista FROM sesiones s JOIN usuarios u ON u.id = s.usuario WHERE s.huella = ? AND u.activo = 1 AND s.vista > unixepoch() - ?').bind(h, DIAS * 86400).first();
+  const u = await env.DB.prepare('SELECT u.id, u.nombre, u.correo, u.rev, u.drev, u.grupo, s.huella, s.vista FROM sesiones s JOIN usuarios u ON u.id = s.usuario WHERE s.huella = ? AND u.activo = 1 AND s.vista > unixepoch() - ?').bind(h, DIAS * 86400).first();
   if (u && u.vista < Date.now() / 1000 - 86400) await env.DB.prepare('UPDATE sesiones SET vista = unixepoch() WHERE huella = ?').bind(h).run();
   return u;
 }
 async function cuerpo(req) { if (+req.headers.get('Content-Length') > MAX) throw falla('Too big', 413); const x = await req.text(); if (x.length > MAX) throw falla('Too big', 413); let b; try { b = JSON.parse(x); } catch (e) { } if (!b || typeof b !== 'object') throw falla('Bad data', 400); return b; }
 
-/* Devuelve la respuesta, o undefined si la ruta no es de cuentas. dentro(): trae el código del grupo, que sirve de invitación. */
-export async function cuentas(req, env, u, di, dentro) {
+/* Devuelve la respuesta, o undefined si la ruta no es de cuentas. Cualquiera con una cuenta de Google puede entrar. */
+export async function cuentas(req, env, u, di) {
   const r = u.pathname, m = req.method;
   if (r === '/entrar' && m === 'POST') {
     const b = await cuerpo(req), g = await deGoogle(env, b.token, b.nonce); let y = await env.DB.prepare('SELECT id, activo FROM usuarios WHERE google = ?').bind(g.sub).first();
-    if (y && !y.activo) return di({ error: 'No access' }, 403); if (!y && !await dentro()) return di({ error: 'Invite needed' }, 409);
+    if (y && !y.activo) return di({ error: 'No access' }, 403);
     y = await env.DB.prepare('INSERT INTO usuarios (google, correo, nombre) VALUES (?1, ?2, ?3) ON CONFLICT (google) DO UPDATE SET correo = ?2, nombre = ?3 RETURNING id').bind(g.sub, g.correo, g.nombre).first();
     const s = hex(crypto.getRandomValues(new Uint8Array(32)));
     await env.DB.batch([env.DB.prepare('INSERT INTO sesiones (huella, usuario) VALUES (?, ?)').bind(await huella(s), y.id), env.DB.prepare('DELETE FROM sesiones WHERE vista < unixepoch() - ?').bind(DIAS * 86400)]);

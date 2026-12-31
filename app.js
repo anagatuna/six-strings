@@ -9,7 +9,7 @@
   /* ---------- Datos guardados en este navegador ---------- */
   /* Cada cuenta que entra en este aparato tiene su espacio; el primero no lleva apellido. */
   const CAJA = 'seis-cuerdas' + (() => { try { return JSON.parse(localStorage.getItem('seis-cuerdas-cuenta')).caja || ''; } catch (e) { return ''; } })();
-  const inicial = { nivel: null, meta: 10, dias: {}, hechas: {}, latino: false, zurdo: false, cambios: {}, porArtista: false, filtro: '', voz: true, vozRit: 0.9, musica: '' };
+  const inicial = { nivel: null, meta: 10, dias: {}, hechas: {}, latino: false, zurdo: false, cambios: {}, listas: {}, favoritas: {}, filtro: '', voz: true, vozRit: 0.9, musica: '' };
   let datos; try { datos = Object.assign({}, inicial, JSON.parse(localStorage.getItem(CAJA) || '{}')); } catch (e) { datos = { ...inicial }; }
   const guardar = callado => { try { localStorage.setItem(CAJA, JSON.stringify(datos)); if (callado !== true && App.alGuardar) App.alGuardar(); } catch (e) { avisar('Your progress wasn’t saved: the browser is blocking stored data.'); } };
   const LAT = { C: 'Do', D: 'Re', E: 'Mi', F: 'Fa', G: 'Sol', A: 'La', B: 'Si' };
@@ -24,27 +24,7 @@
   const op = async (modo, f) => { const b = await abrir(); return new Promise((ok, mal) => { const t = b.transaction('canciones', modo), r = f(t.objectStore('canciones')); t.oncomplete = () => ok(r.result); t.onerror = t.onabort = () => mal(t.error); }); };
   const Biblio = { todas: () => op('readonly', s => s.getAll()), una: id => op('readonly', s => s.get(id)), guardar: c => op('readwrite', s => s.put(c)), borrar: id => op('readwrite', s => s.delete(id)) };
 
-  /* ---------- Llevar los datos a otro sitio o aparato ----------
-     Todo menos los audios y la sesión de Spotify, comprimido en un texto que se copia y se pega. */
-  const NUEVA = 'https://six-strings.altc3456.workers.dev/', MARCA = 'SIX-STRINGS-1:';
-  const saca = async () => ({ datos, canciones: (await Biblio.todas()).map(c => ({ ...c, audio: undefined })) });
-  async function mete(j) { if (!j || !j.datos || !Array.isArray(j.canciones)) throw 0; Object.keys(inicial).forEach(k => { if (k in j.datos) datos[k] = j.datos[k]; }); guardar(); let n = 0; for (const c of j.canciones) if (c && c.id && !(await Biblio.una(c.id))) { await Biblio.guardar(c); n++; } if (j.grupo && window.Grupo) Grupo.clave(j.grupo); return n; }
-  const pasa = (b, t) => new Response(b.stream().pipeThrough(t));
-  async function empaca() {
-    const b = await pasa(new Blob([JSON.stringify({ ...await saca(), grupo: window.Grupo ? Grupo.clave() : '' })]), new CompressionStream('gzip')).blob();
-    return MARCA + await new Promise((ok, mal) => { const r = new FileReader(); r.onload = () => ok(r.result.split(',')[1]); r.onerror = mal; r.readAsDataURL(b); });
-  }
-  async function desempaca(x) { x = x.replace(/\s+/g, ''); if (!x.startsWith(MARCA)) throw 0; return mete(await pasa(new Blob([Uint8Array.from(atob(x.slice(MARCA.length)), c => c.charCodeAt(0))]), new DecompressionStream('gzip')).json()); }
-  /* Safari solo deja copiar dentro del toque: se le da la promesa, no el texto. */
-  async function copiaDatos() {
-    try { const t = empaca(); if (window.ClipboardItem) await navigator.clipboard.write([new ClipboardItem({ 'text/plain': t.then(x => new Blob([x], { type: 'text/plain' })) })]); else await navigator.clipboard.writeText(await t); avisar('Copied. Now paste it in the other app’s Settings.'); return true; }
-    catch (e) { avisar('Your data couldn’t be copied. Use Save backup in Settings.'); return false; }
-  }
-  async function pegaDatos() {
-    let x; try { x = await navigator.clipboard.readText(); } catch (e) { return avisar('The browser didn’t allow pasting. Try again and tap Paste.'); }
-    try { const n = await desempaca(x); P.ajustes(); avisar(n ? `Your progress and ${n} ${n === 1 ? 'song are' : 'songs are'} here.` : 'Your progress is here.'); } catch (e) { avisar('First tap “Copy my data” in the other app, then paste here.'); }
-  }
-  const mudado = () => location.hostname === 'anagatuna.github.io';
+  const NUEVA = 'https://six-strings.altc3456.workers.dev/', mudado = () => location.hostname === 'anagatuna.github.io'; // la dirección de antes solo manda a la nueva
 
   /* ---------- Piezas ---------- */
   function diagrama(n, mini) {
@@ -225,11 +205,10 @@
       vista.innerHTML = `<h1 class="grande">Slide your finger across the strings</h1><p>That’s ${esc(nom('G'))}. In a few days you’ll play it on your own guitar.</p><h2>Have you played before?</h2><ul class="lista"><li><button class="renglon" data-nivel="0"><strong>Never</strong></button></li><li><button class="renglon" data-nivel="1"><strong>I know a few chords</strong></button></li><li><button class="renglon" data-nivel="2"><strong>I can play songs</strong></button></li></ul>`;
       $$('[data-nivel]').forEach(b => b.onclick = () => { datos.nivel = +b.dataset.nivel; lecciones.slice(0, [0, 4, 9][datos.nivel]).forEach(l => datos.hechas[l.id] = datos.hechas[l.id] || 'saltada'); guardar(); dispatchEvent(new Event('hashchange')); }); return;
     }
-    vista.innerHTML = `<h1>What do you want to play?</h1>${mudado() ? `<div class="tarjeta"><h3>Six Strings has a new address</h3><ol><li>Tap Copy my data.</li><li>Open the new address and add it to your Home Screen.</li><li>There, go to Settings and tap Paste my data.</li></ol><div class="fila"><button class="primario" data-lleva>Copy my data</button><a class="boton" href="${NUEVA}">Open new address</a></div></div>` : ''}<div class="portada"></div>
+    vista.innerHTML = `<h1>What do you want to play?</h1>${mudado() ? `<div class="tarjeta"><h3>Six Strings has a new address</h3><p>Open it, add it to your Home Screen and sign in with Google.</p><a class="boton primario" href="${NUEVA}">Open new address</a></div>` : ''}<div class="portada"></div>
       <div class="dos"><section><h2>${n ? 'Your next lesson' : 'Start here'}</h2><div class="tarjeta"><h3>${sig ? esc(sig.t) : 'You’ve finished every lesson'}</h3><p class="suave">${sig ? `${sig.p.length} short steps` : 'Keep going with your songs.'}</p><progress max="${lecciones.length}" value="${n}" aria-label="Lessons done"></progress><p class="nota suave">${n} of ${lecciones.length} lessons done</p><a class="boton primario" href="${sig ? '#leccion/' + sig.id : '#canciones'}">${sig ? 'Open lesson' : 'Go to songs'}</a></div></section>
       <section><h2>Today</h2><div class="tarjeta"><div class="cifra">${min}<small> of ${datos.meta} min</small></div><progress max="${datos.meta}" value="${min}" aria-label="Minutes today"></progress><p class="nota suave">${r ? `${r}-day practice streak` : 'Practice one minute to start a streak'}</p></div></section></div>
       <h2>Warm up</h2><ul class="lista"><li><a href="#afinador"><strong>Tune your guitar</strong><span class="suave">1 min</span></a></li><li><a href="#practica/cambio"><strong>Switch between two chords</strong><span class="suave">1 min</span></a></li><li><a href="#practica/rasgueo"><strong>Strum with a metronome</strong><span class="suave">3 min</span></a></li></ul>`;
-    const ll = $('[data-lleva]'); if (ll) ll.onclick = copiaDatos;
   };
   P.lecciones = function () {
     const sig = lecciones.find(l => !datos.hechas[l.id]);
@@ -283,48 +262,54 @@
   };
   P.ajustes = function () {
     Mastil.poner({ acorde: 'C' });
-    vista.innerHTML = `<h1>Settings</h1><h2>Playing</h2><ul class="lista"><li><label class="sw"><span>Name chords Do, Re, Mi</span><input type="checkbox" role="switch" data-k="latino" ${datos.latino ? 'checked' : ''}></label></li><li><label class="sw"><span>Left-handed neck and diagrams</span><input type="checkbox" role="switch" data-k="zurdo" ${datos.zurdo ? 'checked' : ''}></label></li><li><label class="sw"><span>Daily goal</span><select data-meta>${opciones([5, 10, 15, 20, 30, 45], datos.meta, m => m + ' min')}</select></label></li></ul><h2>Voice</h2><ul class="lista"><li><label class="sw"><span>Read lessons and practice aloud</span><input type="checkbox" role="switch" data-k="voz" ${datos.voz ? 'checked' : ''}></label></li><li><label class="sw"><span>Voice speed</span><select data-vr>${opciones([0.75, 0.9, 1.1], datos.vozRit, v => ({ 0.75: 'Slow', 0.9: 'Normal', 1.1: 'Fast' })[v])}</select></label></li><li><button class="renglon azul" data-pv>Test the voice</button></li></ul><h2>Your data</h2><ul class="lista"><li><button class="renglon azul" data-copiad>Copy my data</button></li><li><button class="renglon azul" data-pegad>Paste my data</button></li><li><button class="renglon azul" data-ex>Save backup</button></li><li><button class="renglon azul" data-im>Restore backup</button></li></ul><p class="pienota">${window.Cuenta && Cuenta.dentro() ? 'An extra copy, in case you want one. Audio files aren’t included.' : 'Your progress and songs live only on this device. If you clear the browser’s data, they’re gone. To move them, copy here and paste in the other app. Audio files aren’t included.'}</p><h2>Sound</h2><ul class="lista"><li><button class="renglon azul" data-prueba>Test the sound</button></li></ul><p class="pienota">You should hear a G chord. Version 50.</p><input type="file" accept=".json" hidden>`; $('[data-prueba]').onclick = () => S.rasguear('G');
+    vista.innerHTML = `<h1>Settings</h1><h2>Playing</h2><ul class="lista"><li><label class="sw"><span>Name chords Do, Re, Mi</span><input type="checkbox" role="switch" data-k="latino" ${datos.latino ? 'checked' : ''}></label></li><li><label class="sw"><span>Left-handed neck and diagrams</span><input type="checkbox" role="switch" data-k="zurdo" ${datos.zurdo ? 'checked' : ''}></label></li><li><label class="sw"><span>Daily goal</span><select data-meta>${opciones([5, 10, 15, 20, 30, 45], datos.meta, m => m + ' min')}</select></label></li></ul><h2>Voice</h2><ul class="lista"><li><label class="sw"><span>Read lessons and practice aloud</span><input type="checkbox" role="switch" data-k="voz" ${datos.voz ? 'checked' : ''}></label></li><li><label class="sw"><span>Voice speed</span><select data-vr>${opciones([0.75, 0.9, 1.1], datos.vozRit, v => ({ 0.75: 'Slow', 0.9: 'Normal', 1.1: 'Fast' })[v])}</select></label></li><li><button class="renglon azul" data-pv>Test the voice</button></li></ul><h2>Sound</h2><ul class="lista"><li><button class="renglon azul" data-prueba>Test the sound</button></li></ul><p class="pienota">You should hear a G chord. Version 51.</p>`; $('[data-prueba]').onclick = () => S.rasguear('G');
     $('[data-vr]').onchange = e => { datos.vozRit = +e.target.value; guardar(); Voz.decir(F.prueba); }; $('[data-pv]').onclick = () => { if (Voz.si()) Voz.decir(F.prueba); else avisar('Turn on “Read lessons and practice aloud” first.'); };
     $('[data-meta]').onchange = e => { datos.meta = +e.target.value; guardar(); };
     $$('[data-k]').forEach(c => c.onchange = () => { datos[c.dataset.k] = c.checked; guardar(); Mastil.dibujar(); });
-    $('[data-ex]').onclick = async () => { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify(await saca())], { type: 'application/json' })); a.download = 'six-strings-backup.json'; a.click(); };
-    $('[data-copiad]').onclick = copiaDatos; $('[data-pegad]').onclick = pegaDatos;
-    $('[data-im]').onclick = () => $('input[type=file]').click();
-    $('input[type=file]').onchange = async e => { try { await mete(JSON.parse(await e.target.files[0].text())); avisar('Backup restored.'); P.ajustes(); } catch (x) { avisar('That file isn’t a Six Strings backup.'); } };
   };
 
   /* ---------- Canciones ---------- */
+  const NIV = ['Easy', 'Medium', 'Harder'];
+  /* Cada canción agregada recibe su nivel sola; las que aún no tienen acordes se quedan sin él. */
+  const nivMia = c => { try { if (c.x == null) return window.Hojas.nivel(c); const l = tokens(c).filter(t => t.n).map(t => ({ n: t.n, d: t.k * 60 / (c.bpm || 80) })); return D.nivelDe(l); } catch (e) { return null; } };
+  const acs = l => esc([...new Set(l)].filter(n => n !== 'N').slice(0, 5).map(nom).join('  '));
+  const filaMia = c => { if (c.niv === undefined) { const n = nivMia(c); c.niv = n ? n.n : null; } return `<li><a href="#cancion/${esc(c.id)}"><span class="tit">${c.img ? `<img src="${esc(c.img)}" alt="" width="48" height="48">` : ''}<span><strong>${esc(c.t)}</strong><small>${c.niv != null ? `<span class="nivt">${NIV[c.niv]} · </span>` : ''}${c.ar ? esc(c.ar) : c.segs ? acs(c.segs.map(s => s.n)) : 'Lyrics and chords'}</small></span></span>${c.niv != null ? `<span class="niv n${c.niv}">${NIV[c.niv]}</span>` : ''}</a>${App.Listas.boton(c.t, c.ar || '', c.dur)}<button class="borra" data-bo="${esc(c.id)}" aria-label="Delete ${esc(c.t)}">Delete</button></li>`; };
+  let cualLista = 0; // 0 todas, 1 por aprender, 2 aprendidas, 3 favoritas
   P.canciones = async function () {
     Mastil.poner({ acorde: 'D' }); let mias = []; try { mias = await Biblio.todas(); } catch (e) { avisar('This browser doesn’t allow saving songs.'); }
     if (location.hash.slice(1) !== 'canciones') return;
     mias.sort((a, b) => b.fecha - a.fecha);
-    const pest = !!(navigator.mediaDevices && navigator.mediaDevices.getDisplayMedia), acs = l => esc([...new Set(l)].filter(n => n !== 'N').slice(0, 5).map(nom).join('  '));
+    const pest = !!(navigator.mediaDevices && navigator.mediaDevices.getDisplayMedia);
     const hechas = window.ACORDES || {}, listas = D.CONOCIDAS.filter(c => hechas[c.t]), resto = D.CONOCIDAS.filter(c => !hechas[c.t]);
-    const NIV = ['Easy', 'Medium', 'Harder'], QUE = ['Open chords and unhurried changes.', 'Faster changes, or one barre chord.', 'Several barre chords, or many changes.'];
-    const fila = c => `<li><a href="#buscar/${encodeURIComponent(c.t + ' ' + c.a)}"><span class="tit"><span><strong>${esc(c.t)}</strong><small>${hechas[c.t] && datos.porArtista ? NIV[D.nivel(c).n] : esc(c.a)}, ${c.capo ? 'capo ' + c.capo : 'no capo'}, ${c.x.split(' ').length} chords</small></span></span></a></li>`;
-    /* Cada canción agregada recibe su nivel sola; las que aún no tienen acordes se quedan sin él. */
-    const nivMia = c => { try { if (c.x == null) return window.Hojas.nivel(c); const l = tokens(c).filter(t => t.n).map(t => ({ n: t.n, d: t.k * 60 / (c.bpm || 80) })); return D.nivelDe(l); } catch (e) { return null; } };
-    mias.forEach(c => { const n = nivMia(c); c.niv = n ? n.n : null; }); const hayNiv = NIV.map((t, i) => mias.filter(c => c.niv === i).length), filtra = mias.length > 2 && hayNiv.some(n => n);
-    const verMia = c => !filtra || datos.filtro === '' || String(c.niv) === datos.filtro;
-    const artistas = [...new Set(listas.map(c => c.a))]; let ng = 0;
+    const QUE = ['Open chords and unhurried changes.', 'Faster changes, or one barre chord.', 'Several barre chords, or many changes.'];
+    const fila = c => `<li><a href="#buscar/${encodeURIComponent(c.t + ' ' + c.a)}"><span class="tit"><span><strong>${esc(c.t)}</strong><small>${esc(c.a)}, ${c.capo ? 'capo ' + c.capo : 'no capo'}, ${c.x.split(' ').length} chords</small></span></span></a>${App.Listas.boton(c.t, c.a)}</li>`;
+    let ng = 0;
     const grupo = (ar, l, que) => { const id = 'grupo' + ng++, mas = l.length > 5 ? `<button class="enlace" data-todas="${id}" data-n="${l.length}" aria-expanded="false">Show all ${l.length}</button>` : ''; return (ar || mas ? `<div class="tith">${ar ? `<h3>${esc(ar)}</h3>` : '<span></span>'}${mas}</div>` : '') + (que ? `<p class="pienota que">${que}</p>` : '') + `<ul class="lista${mas ? ' corta' : ''}" id="${id}">${l.map(fila).join('')}</ul>`; };
-    vista.innerHTML = `<h1>Songs</h1><div class="portada"></div>
-      ${mias.length ? `<div class="tith"><h2>Your songs</h2><button class="enlace" data-edl aria-pressed="false">Edit</button></div>${filtra ? `<div class="seg" role="group" aria-label="Filter your songs by difficulty">${['All', ...NIV].map((t, i) => `<button data-fil="${i ? i - 1 : ''}" aria-pressed="${datos.filtro === (i ? String(i - 1) : '')}">${t}</button>`).join('')}</div>` : ''}<ul class="lista mias">${mias.map(c => `<li data-niv="${c.niv ?? ''}"${verMia(c) ? '' : ' hidden'}><a href="#cancion/${esc(c.id)}"><span class="tit">${c.img ? `<img src="${esc(c.img)}" alt="" width="48" height="48">` : ''}<span><strong>${esc(c.t)}</strong><small>${c.ar ? esc(c.ar) : c.segs ? acs(c.segs.map(s => s.n)) : 'Lyrics and chords'}</small></span></span>${c.niv != null ? `<span class="niv n${c.niv}">${NIV[c.niv]}</span>` : ''}</a><button class="borra" data-bo="${esc(c.id)}" aria-label="Delete ${esc(c.t)}">Delete</button></li>`).join('')}</ul><p class="pienota nada"${mias.some(verMia) ? ' hidden' : ''}>None of your songs are at this level yet.</p>` : ''}
+    vista.innerHTML = `<h1>Songs</h1>${App.pestaC(0)}<div class="portada"></div><section class="propias"></section>
       <div class="amigos"></div>
       <h2>Ready to play along</h2><p class="pienota">Every chord is already placed. Play them with Spotify on this same device, or tap Wait for me inside a song to learn it at your own pace.</p>
-      <div class="seg" role="group" aria-label="Sort songs"><button data-orden="" aria-pressed="${!datos.porArtista}">By difficulty</button><button data-orden="1" aria-pressed="${!!datos.porArtista}">By artist</button></div>
-      ${datos.porArtista ? artistas.map(ar => grupo(ar, listas.filter(c => c.a === ar))).join('') : NIV.map((t, i) => [t, i, listas.filter(c => D.nivel(c).n === i).sort((a, b) => D.nivel(a).v - D.nivel(b).v)]).filter(g => g[2].length).map(g => grupo(g[0], g[2], QUE[g[1]])).join('')}
+      ${NIV.map((t, i) => [t, i, listas.filter(c => D.nivel(c).n === i).sort((a, b) => D.nivel(a).v - D.nivel(b).v)]).filter(g => g[2].length).map(g => grupo(g[0], g[2], QUE[g[1]])).join('')}
       ${resto.length ? '<h2>More songs with chords</h2>' + grupo('', resto) : ''}
-      <h2>Good first songs</h2><ul class="lista">${D.CANCIONES.map(c => `<li><a href="#cancion/${c.id}"><span class="tit"><span><strong>${esc(c.t)}</strong><small>${acs(tokens(c).filter(t => t.n).map(t => t.n))}</small></span></span></a></li>`).join('')}</ul>
+      <h2>Good first songs</h2><ul class="lista">${D.CANCIONES.map(c => `<li><a href="#cancion/${c.id}"><span class="tit"><span><strong>${esc(c.t)}</strong><small>${acs(tokens(c).filter(t => t.n).map(t => t.n))}</small></span></span></a>${App.Listas.boton(c.t, c.a)}</li>`).join('')}</ul>
       <h2>Add your own</h2><div class="suelta"><ul class="lista"><li><a class="azul" href="#album">Read an album or playlist</a></li><li><button class="renglon azul" data-ab>Choose an audio file</button></li>${pest ? '<li><button class="renglon azul" data-pest>Listen to a browser tab</button></li>' : ''}<li><button class="renglon azul" data-esc>Write lyrics and chords</button></li></ul><input type="file" accept="audio/*,.mp3,.wav,.m4a,.ogg,.flac" hidden><div data-prog aria-live="polite"></div></div><p class="pienota">The app finds the chords of an audio file on this device.${pest ? ' For a YouTube video, listen to its tab and turn on tab audio sharing.' : ''}</p>`;
     $$('[data-todas]').forEach(b => b.onclick = () => { const v = $('#' + b.dataset.todas).classList.toggle('corta'); b.textContent = v ? `Show all ${b.dataset.n}` : 'Show less'; b.setAttribute('aria-expanded', !v); });
-    $$('[data-orden]').forEach(b => b.onclick = async () => { const y = b.getBoundingClientRect().top; datos.porArtista = !!b.dataset.orden; guardar(); await P.canciones(); const n = $(`[data-orden="${b.dataset.orden}"]`); if (n) { scrollBy(0, n.getBoundingClientRect().top - y); n.focus({ preventScroll: true }); } });
-    $$('[data-fil]').forEach(b => b.onclick = () => { datos.filtro = b.dataset.fil; guardar(); $$('[data-fil]').forEach(x => x.setAttribute('aria-pressed', x === b)); let n = 0; $$('.mias > li').forEach(l => { l.hidden = datos.filtro !== '' && l.dataset.niv !== datos.filtro; if (!l.hidden) n++; }); $('.nada').hidden = n > 0; });
-    const el = $('[data-edl]'); if (el) el.onclick = () => { const v = $('.mias').classList.toggle('editando-l'); el.textContent = v ? 'Done' : 'Edit'; el.setAttribute('aria-pressed', v); };
+    /* Tus canciones y tus dos listas. En las listas también salen las que apuntaste sin haberlas abierto. */
+    const propias = $('.propias'); let edita = false;
+    const pintaMias = () => {
+      const L = App.Listas, n = [mias.length, L.de(1).length, L.de(2).length, L.de(3).length]; if (!n.some(x => x)) { propias.innerHTML = ''; return; }
+      const por = new Map(mias.map(c => [L.clave(c.t, c.ar || ''), c]).reverse()), todas = cualLista ? L.de(cualLista).map(x => por.get(x.k) || x) : mias, nivel = c => { if (!c.id) { const k = D.conocida(c.t, c.a); return k && hechas[k.t] ? D.nivel(k).n : null; } if (c.niv === undefined) { const x = nivMia(c); c.niv = x ? x.n : null; } return c.niv; };
+      const l = todas.filter(c => datos.filtro === '' || String(nivel(c)) === datos.filtro);
+      propias.innerHTML = `<div class="tith"><h2>Your songs</h2><span class="herr"><select data-fil aria-label="Difficulty">${['', '0', '1', '2'].map(v => `<option value="${v}"${v === datos.filtro ? ' selected' : ''}>${v ? NIV[v] : 'All levels'}</option>`).join('')}</select>${cualLista ? '' : `<button class="enlace" data-edl aria-pressed="${edita}">${edita ? 'Done' : 'Edit'}</button>`}</span></div><div class="seg" role="group" aria-label="Which songs">${[[0, 'All'], [3, 'Favorites'], [1, 'To learn'], [2, 'Learned']].map(([i, t]) => `<button data-cual="${i}" aria-pressed="${i === cualLista}">${t}${n[i] ? ` <small>${n[i]}</small>` : ''}</button>`).join('')}</div>`
+        + (l.length ? `<ul class="lista mias${edita && !cualLista ? ' editando-l' : ''}">${l.map(c => c.id ? filaMia(c) : L.fuera(c)).join('')}</ul>` : `<p class="pienota vacia">${todas.length ? 'No songs at this level here.' : ['Songs you open are saved here.', 'Tap the bookmark on any song to keep it here.', 'Tap a filled bookmark when you can play the song, and it moves here.', 'Tap the heart on any song to keep it here.'][cualLista]}</p>`);
+      $('[data-fil]').onchange = e => { datos.filtro = e.target.value; guardar(); pintaMias(); $('[data-fil]').focus({ preventScroll: true }); };
+      $$('[data-cual]').forEach(b => b.onclick = () => { cualLista = +b.dataset.cual; edita = false; pintaMias(); $(`[data-cual="${cualLista}"]`).focus({ preventScroll: true }); });
+      const el = $('[data-edl]'); if (el) el.onclick = () => { edita = !edita; pintaMias(); $('[data-edl]').focus({ preventScroll: true }); };
+      $$('[data-bo]', propias).forEach(b => b.onclick = async () => { if (b.dataset.seguro) { await Biblio.borrar(b.dataset.bo); mias = mias.filter(c => c.id !== b.dataset.bo); pintaMias(); } else { b.dataset.seguro = 1; b.textContent = 'Delete for good?'; } });
+    };
+    pintaMias(); const alCambiar = () => propias.isConnected ? pintaMias() : document.removeEventListener('listas', alCambiar); document.addEventListener('listas', alCambiar);
     const f = $('input[type=file]'), z = $('.suelta'); $('[data-ab]').onclick = () => f.click(); f.onchange = () => f.files[0] && analizar(f.files[0]);
     z.ondragover = e => { e.preventDefault(); z.classList.add('encima'); }; z.ondragleave = () => z.classList.remove('encima'); z.ondrop = e => { e.preventDefault(); z.classList.remove('encima'); e.dataTransfer.files[0] && analizar(e.dataTransfer.files[0]); };
     const pe = $('[data-pest]'); if (pe) pe.onclick = escucharPestana; $('[data-esc]').onclick = () => location.hash = '#escribir';
-    $$('[data-bo]').forEach(b => b.onclick = async () => { if (b.dataset.seguro) { await Biblio.borrar(b.dataset.bo); P.canciones(); } else { b.dataset.seguro = 1; b.textContent = 'Delete for good?'; } });
   };
   async function analizar(arch) {
     const p = $('[data-prog]'), aqui = location.hash; p.innerHTML = '<p>Reading the audio…</p>';
@@ -433,11 +418,11 @@
   };
 
   /* ---------- Navegación ---------- */
-  let limpiar, activo = false, turno = 0, antes = '', deCancion = '';
+  let limpiar, activo = false, turno = 0, antes = '', deCancion = '', deArtista = '';
   async function ir() {
-    const [r, a] = (location.hash.slice(1) || 'hoy').split('/').map(decodeURIComponent), mio = ++turno; if (r !== 'afinador') deCancion = ''; else if (a && /^cancion\//.test(antes)) deCancion = antes; antes = location.hash.slice(1); Voz.olvidar(); limpiar && limpiar(); limpiar = null; if (S.soloUno()) S.soltar(); Mic.pausar();
+    const [r, a] = (location.hash.slice(1) || 'hoy').split('/').map(decodeURIComponent), mio = ++turno; if (r !== 'afinador') deCancion = ''; else if (a && /^cancion\//.test(antes)) deCancion = antes; if (r === 'cancion' || r === 'buscar') { if (/^artista\//.test(antes)) deArtista = antes; else if (!/^(cancion|buscar|afinador)/.test(antes)) deArtista = ''; } antes = location.hash.slice(1); Voz.olvidar(); limpiar && limpiar(); limpiar = null; if (S.soloUno()) S.soltar(); Mic.pausar();
     cerrarPest && cerrarPest(); activo = false; practicando = () => activo; if (App.puerta && App.puerta()) { document.body.classList.remove('con-mastil', 'dentro'); document.querySelector('.atras').hidden = true; return; }
-    const sec = { leccion: 'lecciones', cancion: 'canciones', escribir: 'canciones', buscar: 'canciones', pista: 'canciones', album: 'canciones', practica: 'lecciones' }[r] || r; document.body.dataset.sec = r; document.body.classList.toggle('con-mastil', r === 'acordes' || (r === 'practica' && a === 'escala') || (datos.nivel == null && !P[r]) || (r === 'hoy' && datos.nivel == null)); const pa = { cancion: 'canciones', album: 'canciones', escribir: 'canciones', buscar: 'canciones', leccion: 'lecciones', ajustes: 'hoy', practica: a ? 'practica' : '', afinador: deCancion }[r], at = document.querySelector('.atras'); at.hidden = !pa; if (pa) { at.href = '#' + pa; at.lastElementChild.textContent = { canciones: 'Songs', lecciones: 'Learn', practica: 'Practice', hoy: 'Home' }[pa] || 'Song'; } document.body.classList.toggle('dentro', !!pa); document.querySelectorAll('nav a').forEach(x => x.getAttribute('href') === '#' + sec ? x.setAttribute('aria-current', 'page') : x.removeAttribute('aria-current'));
+    const sec = { leccion: 'lecciones', cancion: 'canciones', escribir: 'canciones', buscar: 'canciones', pista: 'canciones', album: 'canciones', artistas: 'canciones', artista: 'canciones', practica: 'lecciones' }[r] || r; document.body.dataset.sec = r; document.body.classList.toggle('con-mastil', r === 'acordes' || (r === 'practica' && a === 'escala') || (datos.nivel == null && !P[r]) || (r === 'hoy' && datos.nivel == null)); const pa = { cancion: deArtista || 'canciones', album: 'canciones', escribir: 'canciones', buscar: deArtista || 'canciones', artista: 'artistas', leccion: 'lecciones', ajustes: 'hoy', practica: a ? 'practica' : '', afinador: deCancion }[r], at = document.querySelector('.atras'); at.hidden = !pa; if (pa) { at.href = '#' + pa; at.lastElementChild.textContent = { canciones: 'Songs', artistas: 'Artists', lecciones: 'Learn', practica: 'Practice', hoy: 'Home' }[pa] || (/^artista/.test(pa) ? 'Artist' : 'Song'); } document.body.classList.toggle('dentro', !!pa); document.querySelectorAll('nav a').forEach(x => x.getAttribute('href') === '#' + sec ? x.setAttribute('aria-current', 'page') : x.removeAttribute('aria-current'));
     const f = await (P[r] || P.hoy)(a); if (mio !== turno) { typeof f === 'function' && f(); return; } limpiar = f; scrollTo(0, 0);
   }
   /* El título grande pasa a la barra al bajar, como en iOS. */
@@ -446,5 +431,5 @@
   addEventListener('hashchange', () => { ir(); vista.focus({ preventScroll: true }); });
   document.addEventListener('click', e => { if (e.target.closest('[data-a=mic]')) { if (Mic.activo) Mic.quitar(); else Mic.usar(true, true); } else if (e.target.closest('a[href^="#afinador"], a[href="#practica/acorde"], a[href="#practica/escala"]')) Mic.adelantar(); });
   document.addEventListener('mic', () => $$('.pidemic').forEach(p => p.hidden = Mic.pronto('tq' in p.dataset)));
-  Object.assign(App, { P, vista, Biblio, esc, $, $$, diagrama, opciones, guardar, racha, dia, lecciones, mmss, TODOS, analizar, escucharPestana, reloj, tocando: f => practicando = f, iniciar: () => { Mastil.iniciar(); Mic.preparar(); ir(); if (datos.voz) Voz.preparar(); } });
+  Object.assign(App, { P, NIV, filaMia, vista, Biblio, esc, $, $$, diagrama, opciones, guardar, racha, dia, lecciones, mmss, TODOS, analizar, escucharPestana, reloj, tocando: f => practicando = f, iniciar: () => { Mastil.iniciar(); Mic.preparar(); ir(); if (datos.voz) Voz.preparar(); } });
 })();

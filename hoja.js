@@ -50,17 +50,18 @@
   };
   const cancionesAntes = P.canciones;
   P.canciones = async function () { await cancionesAntes(); const o = $('.portada'); if (!o || !aqui('#canciones')) return; o.innerHTML = caja() + tarjeta; ponCaja(); amigos(); return vigilar(); };
-  /* Lo que ha leído el grupo y aún no está en este aparato. */
+  /* Abre una canción compartida: con Spotify, la grabación que más se parece en duración. */
+  App.abreCompartida = async c => {
+    avisar('Opening the song…'); const cl = x => (x || '').toLowerCase(); let p = { t: c.t, ar: c.a, dur: c.dur };
+    if (Spotify.conectado()) { const r = (await Spotify.buscar(c.t + ' ' + c.a).catch(() => [])).filter(x => cl(x.t) === cl(c.t) && Math.abs(x.dur - c.dur) <= 8).sort((x, y) => Math.abs(x.dur - c.dur) - Math.abs(y.dur - c.dur))[0]; if (r) p = r; } await abrirPista(p);
+  };
+  /* Lo que han leído los demás y aún no está en este aparato. */
   async function amigos() {
-    const o = $('.amigos'), cl = (t, a) => (t + '|' + a).toLowerCase(); if (!o) return;
+    const o = $('.amigos'), cl = App.Listas.clave; if (!o) return;
     const pinta = async l => {
       const mias = new Set((await Biblio.todas().catch(() => [])).map(c => cl(c.t, c.ar || ''))); if (!o.isConnected) return; l = l.filter(c => !mias.has(cl(c.t, c.a))); const mas = l.length > 5;
-      o.innerHTML = l.length ? `<div class="tith"><h2>From your friends</h2>${mas ? `<button class="enlace" aria-expanded="false">Show all ${l.length}</button>` : ''}</div><ul class="lista${mas ? ' corta' : ''}">${l.map((c, i) => `<li><button class="pista" data-am="${i}"><span><strong>${esc(c.t)}</strong><small>${esc(c.a)}</small></span><span class="suave${c.revisada ? ' lista-ya' : ''}">${c.revisada ? 'Checked' : mmss(c.dur)}</span></button></li>`).join('')}</ul>` : '';
+      o.innerHTML = l.length ? `<div class="tith"><h2>Shared songs</h2>${mas ? `<button class="enlace" aria-expanded="false">Show all ${l.length}</button>` : ''}</div><ul class="lista${mas ? ' corta' : ''}">${l.map(c => `<li><button class="pista" data-abre data-t="${esc(c.t)}" data-ar="${esc(c.a)}" data-d="${c.dur}"><span><strong>${esc(c.t)}</strong><small>${esc(c.a)}</small></span><span class="suave${c.revisada ? ' lista-ya' : ''}">${c.revisada ? 'Checked' : c.grupo ? 'Your group' : mmss(c.dur)}</span></button>${App.Listas.boton(c.t, c.a, c.dur)}</li>`).join('')}</ul>` : '';
       const b = $('.enlace', o); if (b) b.onclick = () => { const v = $('.lista', o).classList.toggle('corta'); b.textContent = v ? `Show all ${l.length}` : 'Show less'; b.setAttribute('aria-expanded', !v); };
-      $$('[data-am]', o).forEach(b => b.onclick = async () => {
-        const c = l[+b.dataset.am]; b.disabled = true; avisar('Opening the song…'); let p = { t: c.t, ar: c.a, dur: c.dur };
-        try { if (Spotify.conectado()) { const r = (await Spotify.buscar(c.t + ' ' + c.a).catch(() => [])).filter(x => cl(x.t, '') === cl(c.t, '') && Math.abs(x.dur - c.dur) <= 8).sort((x, y) => Math.abs(x.dur - c.dur) - Math.abs(y.dur - c.dur))[0]; if (r) p = r; } await abrirPista(p); } catch (e) { b.disabled = false; avisar(e.message); }
-      });
     };
     if (Grupo.canciones.ya) pinta(Grupo.canciones.ya); const l = await Grupo.canciones(); if (l && o.isConnected) pinta(l);
   }
@@ -113,7 +114,7 @@
     else au = App.reloj(c.dur);
     /* Un capo negativo es la guitarra afinada más abajo: -1 es medio tono (E♭). tono(k) es cómo suena la sexta cuerda al aire. */
     const tono = k => nom(M.NOM[(k + 52) % 12]), BAJA = ['', 'half a step', 'a whole step', 'a step and a half', 'two whole steps'];
-    let tCapo; const ponCapo = k => { c.capoManual = k; salvar(); pintar(); if (c.fuente === 'directo' && c.dadoS && Grupo.dentro()) { clearTimeout(tCapo); tCapo = setTimeout(() => { c.dadoS = null; comparteSola(); }, 4000); } };
+    const ponCapo = k => { c.capoManual = k; salvar(); pintar(); };
     const capoRec = () => ts.length ? H.capo(ts, ver) : { capo: 0, formas: [], barras: [] };
     const capo = () => c.capoManual != null ? c.capoManual : !ts.length ? capoBase() : ver === 'original' ? c.capoHoja || 0 : capoRec().capo;
     let pide = null; // acorde recién tocado: se marca él aunque el salto caiga un pelo antes
@@ -228,7 +229,7 @@
     const callaR = () => { if (!pulsoR) return; pulsoR.parar(); pulsoR = null; $$('.golpe8 .ya').forEach(x => x.classList.remove('ya')); botonR(false); };
     const botonR = si => $$('[data-sr]').forEach(b => { b.innerHTML = ICO[+si]; b.setAttribute('aria-label', si ? 'Stop the strumming' : 'Hear the strumming'); });
     const flechas = p => `<div class="golpe8">${[...p.p].map((q, i) => `<div class="${q === '-' ? 'no' : ''}" aria-label="${q === 'A' ? 'down' : q === 'U' ? 'up' : 'don’t play'}"><svg viewBox="0 0 24 24">${q === '-' ? '' : `<path d="${q === 'A' ? 'M12 4v16M6 14l6 6 6-6' : 'M12 20V4M6 10l6-6 6 6'}"/>`}</svg><span>${i % 2 ? '&' : i / 2 + 1}</span></div>`).join('')}</div>`;
-    const delG = () => { const p = c.ritmoG && c.ritmoG.p, q = Datos.PATRONES.find(x => x.p === p); return p ? [{ id: 'grupo', n: 'From your friends', p, nota: q ? q.nota : 'Shared by your friends.' }] : []; }, patrones = () => [...delG(), ...(sabida.ritmo ? [{ id: 'cancion', n: sabida.ritmo.sug ? 'Suggested' : c.t, ...sabida.ritmo }] : []), ...Datos.PATRONES], patron = () => { const l = patrones(); return l.find(x => x.id === c.patron) || l[0]; };
+    const delG = () => { const p = c.ritmoG && c.ritmoG.p, q = Datos.PATRONES.find(x => x.p === p); return p ? [{ id: 'grupo', n: c.ritmoG.de ? c.ritmoG.de + '’s pattern' : 'From your group', p, nota: q ? q.nota : 'Shared with your group.' }] : []; }, patrones = () => [...delG(), ...(sabida.ritmo ? [{ id: 'cancion', n: sabida.ritmo.sug ? 'Suggested' : c.t, ...sabida.ritmo }] : []), ...Datos.PATRONES], patron = () => { const l = patrones(); return l.find(x => x.id === c.patron) || l[0]; };
     function tocaR() {
       if (pulsoR) return callaR(); if (capta || abriendo) return; if (!au.paused) au.pause(); const p = patron(); botonR(true);
       pulsoR = S.pulso(bpm(), 2, (k, t) => { const i = k % 8, q = p.p[i], n = deAhora ? deAhora.v : formas[0] || 'Em'; if (i % 2 === 0) S.clic(t, i === 0); if (q !== '-') S.rasguear(n, t, q === 'U', capo()); }, k => $$('.golpe8').forEach(g => [...g.children].forEach((d, i) => d.classList.toggle('ya', i === k % 8))));
@@ -283,7 +284,7 @@
     const ligaGuia = () => { $('[data-cierra]', panel).onclick = () => panel.close(); $('[data-hojap]', panel).onclick = () => abrirPanel(true); };
     function guiaTel() {
       const u = location.origin + location.pathname, suena = au.remoto && au.fuera && !au.paused;
-      panel.innerHTML = `${cabeza('Read it on your computer')}<section><p>${suena ? 'Your song is playing on another device. ' : ''}The computer hears the song directly, so the chords come out right.</p><ol><li>On your computer, open <strong>${esc(u.replace(/^https?:\/\//, ''))}</strong> in Chrome or Edge.</li><li>Open this same song and tap “Read the song”.</li><li>Keep this page open. The chords will appear here.</li></ol><button data-copia>Copy the address</button><p class="suave">The first time, enter your group code in Settings on the computer.</p></section>${hojaP}`;
+      panel.innerHTML = `${cabeza('Read it on your computer')}<section><p>${suena ? 'Your song is playing on another device. ' : ''}The computer hears the song directly, so the chords come out right.</p><ol><li>On your computer, open <strong>${esc(u.replace(/^https?:\/\//, ''))}</strong> in Chrome or Edge.</li><li>Open this same song and tap “Read the song”.</li><li>Keep this page open. The chords will appear here.</li></ol><button data-copia>Copy the address</button><p class="suave">Sign in on the computer with this same account.</p></section>${hojaP}`;
       ligaGuia(); $('[data-copia]', panel).onclick = () => navigator.clipboard.writeText(u).then(() => avisar('Address copied.'), () => avisar('Couldn’t copy it.')); panel.hidden = false;
     }
     async function guiaPC() {
@@ -332,7 +333,7 @@
       oye = true; $('[data-fin]').onclick = () => { capta && capta(true); }; panel.hidden = true; pintar(); ult = performance.now(); scrollTo({ top: 0 });
       if (eq) au.play(eq).catch(() => capta && capta(false));
     }
-    /* Canciones con amigos: llega la mejor versión del grupo y sale la propia. Lo corregido a mano aquí nunca se pisa sin pedirlo. */
+    /* Lo compartido: llega la mejor versión de todos y, aparte, la de tu grupo; sale la propia. Lo corregido a mano aquí nunca se pisa sin pedirlo. */
     let delGrupo = null, mandando = false; const aMano = () => c.fuente ? c.fuente === 'editada' || c.fuente === 'pegada' : ts.length > 0 && (!!c.tocada || (!c.oidos && !c.audio));
     const cubre = () => c.fuente === 'directo'; // lo oído con el micrófono en versiones anteriores ya no se comparte
     function misSegs() {
@@ -342,27 +343,30 @@
     const miRitmo = () => { const p = Datos.PATRONES.find(x => x.id === c.patron); return p || c.bpm ? { bpm: c.bpm ? Math.round(c.bpm) : null, patron: p ? p.p : null } : null; };
     const pendiente = () => { const s = misSegs(), r = miRitmo(), a = s && JSON.stringify(s) !== c.dadoS, b = r && JSON.stringify(r) !== c.dadoR; return a || b ? { segs: a ? s : null, ritmo: b ? r : null, mano: aMano() || !a, mala: !!a && !aMano() && H.sospechosa(s, c.dur) } : null; };
     async function comparte() {
-      const p = pendiente(); if (!p || mandando || !Grupo.dentro() || !c.ar) return; mandando = true;
+      const p = pendiente(); if (!p || mandando || !(p.mano ? Grupo.con() : Grupo.dentro()) || !c.ar) return; mandando = true;
       try { const z = p.segs && !p.mano && !c.uri && p.segs[p.segs.length - 1], dur = z && z[1] === 'N' && z[0] > c.dur * 0.8 ? z[0] + 1 : c.dur; // sin Spotify la duración viene de la letra: vale más dónde acabó el sonido
-        const id = await Grupo.manda({ t: c.t, a: c.ar, dur, tipo: p.mano ? 'mano' : 'directo', segs: p.segs, capo: c.capoManual != null ? c.capoManual : c.capoHoja || 0, ...(p.ritmo || {}) }); if (p.segs) { c.dadoS = JSON.stringify(p.segs); c.grupoV = id; } if (p.ritmo) c.dadoR = JSON.stringify(p.ritmo); salvar(); return true; }
+        const id = await Grupo.manda({ t: c.t, a: c.ar, dur, tipo: p.mano ? 'mano' : 'directo', segs: p.segs, capo: p.mano && c.capoManual != null ? c.capoManual : c.capoHoja || 0, ...(p.mano && p.ritmo || {}) }); if (p.segs) { c.dadoS = JSON.stringify(p.segs); if (p.mano) c.miaG = id; else c.grupoV = id; } if (p.mano && p.ritmo) c.dadoR = JSON.stringify(p.ritmo); salvar(); return true; }
       catch (e) { return false; } finally { mandando = false; if (vivo) pintaGrupo(); }
     }
     /* Las lecturas completas y con sentido salen solas; lo cambiado a mano espera al botón. */
     const comparteSola = () => { const p = pendiente(); if (p && p.segs && !p.mano && !p.mala) comparte(); };
-    function ponGrupo() {
-      const g = delGrupo, lim = g.tipo === 'directo' && g.estado !== 'revisada' ? M.limpiar : x => x; c.oidos = lim(g.segs.map(([s, n], k) => ({ n, i: s + c.desfase, f: (k + 1 < g.segs.length ? g.segs[k + 1][0] : c.dur) + c.desfase }))); c.lineas = H.colocar(c.oidos, c.lineas.filter(l => l.x).map(l => ({ s: l.s, x: l.x })), c.dur);
-      c.det = 2; c.oidoCon = marca(); c.capoManual = null; c.capoHoja = g.capo; c.fuente = 'grupo'; c.tocada = false; c.grupoV = g.id; ver = c.ver = 'original'; salvar(); pintar();
+    function ponGrupo(propia) {
+      const g = propia ? delGrupo.grupo : delGrupo, lim = g.tipo === 'directo' && g.estado !== 'revisada' ? M.limpiar : x => x; c.oidos = lim(g.segs.map(([s, n], k) => ({ n, i: s + c.desfase, f: (k + 1 < g.segs.length ? g.segs[k + 1][0] : c.dur) + c.desfase }))); c.lineas = H.colocar(c.oidos, c.lineas.filter(l => l.x).map(l => ({ s: l.s, x: l.x })), c.dur);
+      c.det = 2; c.oidoCon = marca(); c.capoManual = null; c.capoHoja = g.capo; c.fuente = 'grupo'; c.tocada = false; c.grupoV = g.id; c.deGrupo = propia ? g.de || 'Your group' : null; ver = c.ver = 'original'; salvar(); pintar();
     }
-    const mejora = () => !!(delGrupo && delGrupo.segs && delGrupo.id !== c.grupoV && (delGrupo.tipo === 'mano' || delGrupo.estado === 'revisada' || (delGrupo.tipo === 'directo' && c.fuente !== 'directo' && !lista && !aMano())));
+    /* La versión de alguien del grupo se ofrece; no se pone sola encima de la de todos. */
+    const suya = () => { const g = delGrupo && delGrupo.grupo; return g && g.segs ? g : null; }, conSuya = () => c.fuente === 'grupo' && !!c.deGrupo;
+    function alOriginal() { c.deGrupo = null; c.tocada = false; if (lista) { c.trae = null; c.oidos = null; delete c.fuente; c.lineas = c.lineas.filter(l => l.x).map(l => ({ s: l.s, x: l.x, ac: [] })); Biblio.guardar(c).then(() => dispatchEvent(new Event('hashchange'))); } else ponGrupo(); }
+    const mejora = () => !!(delGrupo && delGrupo.segs && !conSuya() && delGrupo.id !== c.grupoV && (delGrupo.estado === 'revisada' || (delGrupo.tipo === 'directo' && c.fuente !== 'directo' && !lista && !aMano())));
     function pintaGrupo() {
-      const o = $('.grupo'); if (!o) return; const g = delGrupo, p = Grupo.dentro() && c.ar && !capta && pendiente();
-      const de = c.fuente === 'grupo' && g && g.id === c.grupoV ? 'From your friends. ' + (g.estado === 'revisada' ? 'Checked.' : g.tipo === 'mano' ? 'Corrected by hand.' : g.estado === 'coincide' ? (g.iguales > 1 ? g.iguales + ' other listens agree.' : 'Another listen agrees.') : g.estado === 'dudosa' ? 'Other listens differ, so some chords may be wrong.' : g.tipo === 'directo' ? 'Read straight from the sound.' : 'Not checked yet.') : c.dadoS && !p && c.fuente !== 'grupo' ? 'Shared with your friends.' : '';
-      o.innerHTML = `${de ? `<p class="nota suave">${de}</p>` : Grupo.hay() && !Grupo.dentro() && c.fuente === 'directo' && !capta ? '<p class="nota suave">Saved only on this device. <a href="#ajustes">Enter your group code</a> to get it on your phone.</p>' : ''}${mejora() && aMano() ? '<p class="fila nota"><span>Your friends have another version.</span><button data-gu>Use it</button></p>' : ''}${p && p.mala ? '<p class="nota">This reading doesn’t look right, so it wasn’t shared. Check that nothing else was playing and read it again.</p><p class="fila nota"><button data-gl>Read again</button><button class="enlace" data-gc>Share anyway</button></p>' : p && (p.mano || p.ritmo) ? `<p class="fila nota"><span>${p.segs && p.mano ? 'You changed the chords.' : 'You changed the strumming.'}</span><button data-gc>Share with friends</button></p>` : ''}`;
-      const u = $('[data-gu]', o), s = $('[data-gc]', o); const l = $('[data-gl]', o); if (l) l.onclick = leer; if (u) u.onclick = ponGrupo; if (s) s.onclick = async () => { s.disabled = true; avisar(await comparte() ? 'Shared with your friends.' : 'Couldn’t share it. Try again.'); };
+      const o = $('.grupo'); if (!o) return; const g = delGrupo, p = Grupo.dentro() && c.ar && !capta && pendiente(), s0 = suya();
+      const de = conSuya() ? (c.deGrupo === 'Your group' ? 'Your group’s version.' : esc(c.deGrupo) + '’s version, from your group.') : c.fuente === 'grupo' && g && g.id === c.grupoV ? 'Shared song. ' + (g.estado === 'revisada' ? 'Checked.' : g.tipo === 'mano' ? 'Corrected by hand.' : g.estado === 'coincide' ? (g.iguales > 1 ? g.iguales + ' other listens agree.' : 'Another listen agrees.') : g.estado === 'dudosa' ? 'Other listens differ, so some chords may be wrong.' : g.tipo === 'directo' ? 'Read straight from the sound.' : 'Not checked yet.') : c.dadoS && !p && c.fuente !== 'grupo' ? (aMano() ? 'Shared with your group.' : 'Shared with everyone.') : '';
+      o.innerHTML = `${de ? `<p class="nota suave">${de}</p>` : Grupo.hay() && !Grupo.dentro() && c.fuente === 'directo' && !capta ? '<p class="nota suave">Saved only on this device.</p>' : ''}${conSuya() && (g && g.segs || lista) ? '<p class="fila nota"><button data-go>Back to the original</button></p>' : ''}${s0 && !conSuya() && s0.id !== c.miaG ? `<p class="fila nota"><span>${s0.de ? esc(s0.de) + ' has' : 'Your group has'} another version of these chords.</span><button data-gs>Use it</button></p>` : ''}${mejora() && aMano() ? '<p class="fila nota"><span>There’s a checked version of this song.</span><button data-gu>Use it</button></p>' : ''}${p && p.mala ? '<p class="nota">This reading doesn’t look right, so it wasn’t shared. Check that nothing else was playing and read it again.</p><p class="fila nota"><button data-gl>Read again</button><button class="enlace" data-gc>Share anyway</button></p>' : p && p.mano ? `<p class="fila nota"><span>${p.segs ? 'You changed the chords.' : 'You changed the strumming.'}</span>${Grupo.con() ? '<button data-gc>Share with your group</button>' : '<a href="#ajustes">Join a group to share it</a>'}</p>` : ''}`;
+      const u = $('[data-gu]', o), s = $('[data-gc]', o); const l = $('[data-gl]', o); if (l) l.onclick = leer; const z = $('[data-gs]', o), y = $('[data-go]', o); if (z) z.onclick = () => ponGrupo(true); if (y) y.onclick = alOriginal; if (u) u.onclick = () => ponGrupo(); if (s) s.onclick = async () => { s.disabled = true; const m = p.mano; avisar(await comparte() ? m ? 'Shared with your group.' : 'Shared with everyone.' : 'Couldn’t share it. Try again.'); };
     }
     async function miraGrupo() {
-      if (!Grupo.hay()) return; const g = await Grupo.trae(c); if (!vivo) return; delGrupo = g; if (g && g.ritmo) { c.ritmoG = g.ritmo; salvar(); if (!pulsoR) ritmo.hidden ? pintaGolpes() : pintaRitmo(); }
-      if (g && g.segs && !editar && !capta && !abriendo && !aMano() && (!ts.length || mejora() || (c.fuente === 'grupo' && c.grupoV !== g.id))) { ponGrupo(); if ($('[data-copia]', panel) && !panel.hidden) { panel.close(); avisar('The chords are here.'); } } else pintaGrupo();
+      if (!Grupo.hay()) return; const g = await Grupo.trae(c); if (!vivo) return; delGrupo = g; const rg = g && (g.grupo && g.grupo.ritmo || g.ritmo) || null; if (g && JSON.stringify(rg) !== JSON.stringify(c.ritmoG || null)) { c.ritmoG = rg; salvar(); if (!pulsoR) ritmo.hidden ? pintaGolpes() : pintaRitmo(); }
+      if (g && g.segs && !editar && !capta && !abriendo && !aMano() && (!ts.length || mejora() || (c.fuente === 'grupo' && !conSuya() && c.grupoV !== g.id))) { ponGrupo(); if ($('[data-copia]', panel) && !panel.hidden) { panel.close(); avisar('The chords are here.'); } } else if (suya() && !editar && !capta && !abriendo && (conSuya() ? suya().id !== c.grupoV : !ts.length && !aMano())) ponGrupo(true); else pintaGrupo();
       comparteSola();
     }
     pintaGolpes(); pintar(); tic(); miraGrupo();
@@ -384,7 +388,7 @@
   /* ---------- Ajustes: Spotify ---------- */
   const ajAntes = P.ajustes;
   P.ajustes = function () {
-    ajAntes(); const h = document.createElement('section'); ($('.cuenta') || $('h1')).after(h); const si = Spotify.conectado(), local = location.hostname === 'localhost';
+    ajAntes(); const h = document.createElement('section'); ($('.migrupo') || $('.cuenta') || $('h1')).after(h); const si = Spotify.conectado(), local = location.hostname === 'localhost';
     h.innerHTML = `<h2>Spotify</h2>` + (si ? `<ul class="lista"><li><span class="renglon"><strong>Connected</strong><button class="enlace" data-sal>Disconnect</button></span></li></ul><p class="pienota">The app sees what’s playing and can play, pause and seek.</p>` : !Spotify.posible() ? `<div class="tarjeta"><p>${local ? `Spotify doesn’t accept “localhost”. <a href="${esc(location.href.replace('localhost', '127.0.0.1'))}">Open the app at 127.0.0.1</a>.` : 'Spotify can’t connect to a page opened as a file. On this PC, open “Start on this PC”. On your phone, use the app’s https address.'}</p></div>` : `<div class="tarjeta">${Spotify.DE ? '<p>Follow and control what you play. You need Spotify Premium, and the person who shared this app has to add your Spotify email first.</p><button class="primario" data-entra>Connect Spotify</button><details><summary>Use your own Spotify app</summary>' : ''}<ol><li>Open <a href="https://developer.spotify.com/dashboard" target="_blank" rel="noopener">Spotify’s developer page</a> with your Premium account and create an app. Choose “Web API”.</li><li>As Redirect URI, enter exactly:<br><code>${esc(Spotify.vuelta())}</code> <button data-cop>Copy</button></li><li>Copy the app’s Client ID and paste it here. Never paste the Client Secret; it isn’t needed.</li></ol><form class="fila"><input name="id" value="${esc(Spotify.id() === Spotify.DE ? '' : Spotify.id())}" placeholder="Client ID" aria-label="Spotify Client ID" autocomplete="off" required pattern="\\s*[0-9a-fA-F]{32}\\s*" title="32 letters and numbers"><button ${Spotify.DE ? '' : 'class="primario"'}>Connect${Spotify.DE ? '' : ' Spotify'}</button></form>${Spotify.DE ? '</details>' : ''}</div>`);
     const en = $('[data-entra]', h); if (en) en.onclick = () => Spotify.entrar(Spotify.DE); const s = $('[data-sal]'), cp = $('[data-cop]'), f = $('form', h); if (s) s.onclick = () => { Spotify.salir(); P.ajustes(); }; if (cp) cp.onclick = () => navigator.clipboard.writeText(Spotify.vuelta()).then(() => avisar('Address copied.'), () => avisar('Select the address and copy it by hand.')); if (f) f.onsubmit = e => { e.preventDefault(); Spotify.entrar(f.elements.id.value); };
   };

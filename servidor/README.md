@@ -1,22 +1,20 @@
 # Servidor de canciones compartidas
 
-Un Worker de Cloudflare con una base D1. Guarda acordes, tiempos, capo, velocidad y rasgueo. No guarda letra, audio ni nombres de personas.
+Un Worker de Cloudflare con una base D1. Guarda acordes, tiempos, capo, velocidad y rasgueo. No guarda letra ni audio. Lo leído del sonido es para todos; lo cambiado a mano, solo para el grupo de quien lo hizo.
 
 ## Probar en este PC
-Crea `.dev.vars` (no se sube) con `GRUPO="prueba-local"` y `ORIGENES="http://127.0.0.1:8766"`.
+Crea `.dev.vars` (no se sube) con `ORIGENES="http://127.0.0.1:8766"`.
 
     npm ci
     npx wrangler d1 execute six-strings-songs --local --file esquema.sql
     npx wrangler dev --port 8787
-    node prueba.mjs
 
 ## Publicar
 1. `npx wrangler login`
 2. `npx wrangler d1 create six-strings-songs` y copiar el `database_id` en `wrangler.toml`
 3. `npx wrangler d1 execute six-strings-songs --remote --file esquema.sql`
 4. `npx wrangler deploy`
-5. `npx wrangler secret put GRUPO` (el código que se da a los amigos: largo y al azar)
-6. Poner la dirección del Worker en `url`, en `../grupo.js`, y subir la app.
+5. Poner la dirección del Worker en `url`, en `../grupo.js`, y subir la app.
 
 ## Publicar la app
 `node sitio.mjs` la sube a https://six-strings.altc3456.workers.dev/ (Worker `six-strings`, solo archivos). La copia de GitHub Pages sigue en marcha y avisa de la dirección nueva.
@@ -30,13 +28,17 @@ Con `npx wrangler d1 execute six-strings-songs --remote --command "..."`:
 
 ## Cuentas
 
-Se entra con Google (sin clave secreta: la app recibe un `id_token` y el servidor comprueba la firma). El código del grupo sirve de invitación al crear la cuenta.
+Se entra con Google (sin clave secreta: la app recibe un `id_token` y el servidor comprueba la firma). Cualquiera con una cuenta de Google puede entrar.
 
 1. `cuentas.sql` se corre una sola vez, antes de publicar el servidor: `npx wrangler d1 execute six-strings-songs --remote --file cuentas.sql`.
 2. El Client ID de Google (no es secreto) va en `GOOGLE_ID` de `wrangler.toml` y en `ID` de `cuenta.js`. Vacío: la app funciona sin cuentas.
 3. Quitar el acceso a alguien: `UPDATE usuarios SET activo = 0 WHERE id = …`.
 
-Pruebas: `node google-falso.mjs`, luego `npx wrangler dev --port 8787 --var GOOGLE_ID:prueba --var GOOGLE_CERTS:http://127.0.0.1:8799/c` y `node prueba-cuentas.mjs`. En la app, en 127.0.0.1, `localStorage['seis-cuerdas-prueba'] = '{"id":"prueba","url":"http://127.0.0.1:8787","google":"http://127.0.0.1:8799/auth"}'`.
+Pruebas: `node google-falso.mjs`, luego `npx wrangler dev --port 8787 --var GOOGLE_ID:prueba --var GOOGLE_CERTS:http://127.0.0.1:8799/c` y `node prueba-cuentas.mjs`; `node prueba.mjs` prueba las canciones y los grupos. En la app, en 127.0.0.1, `localStorage['seis-cuerdas-prueba'] = '{"id":"prueba","url":"http://127.0.0.1:8787","google":"http://127.0.0.1:8799/auth"}'`.
+
+## Grupos de amigos
+
+`grupos.sql` se corre una sola vez, después de `videos.sql` y antes de publicar el servidor. Cada quien crea su grupo o entra a uno en Settings, con un código de 6 letras y números. Se está en un grupo a la vez. Límites: 10 códigos malos por persona al día, 50 personas por grupo y 300 canciones compartidas por persona al día.
 
 ## Videos de YouTube
 

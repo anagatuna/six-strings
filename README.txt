@@ -19,4 +19,4 @@ Follow the steps in Settings. Each address (PC and phone) must be added as a Red
 SONGS WITH FRIENDS
 Optional. A small server (folder servidor) shares chords, timing, capo and strumming. It is off while url is empty in grupo.js.
 
-Songs and progress are stored in each browser. Use Settings > Save backup to move them (audio files aren't included).
+Songs and progress are stored in each browser. Sign in with Google to have them on all your devices (audio files stay where you added them).
