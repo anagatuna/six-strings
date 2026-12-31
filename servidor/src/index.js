@@ -16,11 +16,13 @@ export function acuerdo(a, b, dur) {
   return tot ? si / tot : 0;
 }
 /* Manda lo revisado; si no, lo último corregido a mano; si no, la lectura directa que más coincide con las demás; las viejas de micrófono, al final. */
-/* La duración depende de dónde salga (Spotify, la letra, el álbum o el sencillo). Sirven hasta 8 s de diferencia, pero gana la grabación más parecida. */
+/* La duración depende de dónde salga (Spotify, la letra, el álbum o el sencillo). Sirven hasta 8 s de diferencia, pero gana la grabación más parecida.
+   Dos grabaciones pueden durar casi lo mismo (la regrabada y su demo): si la más parecida lleva otro título y está a más de 1 s, no son la misma. */
 export function cercanas(filas, dur) {
   const con = filas.filter(f => f.segs), base = con.length ? con : filas; if (!base.length) return [];
   const d = base.reduce((m, f) => Math.abs(f.dur - dur) < Math.abs(m - dur) ? f.dur : m, base[0].dur), centro = Math.abs(d - dur) <= 3 ? dur : d;
-  return filas.filter(f => Math.abs(f.dur - centro) <= 3 || !f.segs);
+  const suya = base.filter(f => f.dur === d), otra = f => Math.abs(f.dur - d) > 1 && !suya.some(x => x.t === f.t);
+  return filas.filter(f => (Math.abs(f.dur - centro) <= 3 || !f.segs) && !otra(f));
 }
 export function elegir(filas) {
   const fs = filas.map(f => ({ ...f, segs: f.segs ? JSON.parse(f.segs) : null, quien: f.usuario ? 'u' + f.usuario : f.aparato })).sort((x, y) => y.id - x.id), con = fs.filter(f => f.segs), rit = fs.filter(f => f.patron || f.bpm);
@@ -66,9 +68,9 @@ export default {
       if (u.pathname !== '/cancion') return di({ error: 'Not found' }, 404);
       if (req.method === 'GET') {
         const k = clave(u.searchParams.get('t'), u.searchParams.get('a')), dur = +u.searchParams.get('dur'); if (!k || !(dur > 0)) return di({ error: 'Bad song' }, 400);
-        const yo = await deSesion(env, req), pide = [env.DB.prepare('SELECT id, dur, tipo, segs, capo, bpm, patron, aparato, revisada, usuario FROM versiones WHERE clave = ? AND grupo IS NULL AND oculta = 0 AND dur BETWEEN ? AND ? ORDER BY revisada DESC, id DESC LIMIT 30').bind(k, dur - 8, dur + 8)];
-        if (yo && yo.grupo) pide.push(env.DB.prepare('SELECT v.id, v.dur, v.segs, v.capo, v.bpm, v.patron, u.nombre FROM versiones v LEFT JOIN usuarios u ON u.id = v.usuario WHERE v.clave = ? AND v.grupo = ? AND v.oculta = 0 AND v.dur BETWEEN ? AND ? ORDER BY v.id DESC LIMIT 30').bind(k, yo.grupo, dur - 8, dur + 8));
-        const [a, b] = await env.DB.batch(pide), g = elegir(cercanas(a.results, dur)), suyo = b ? delGrupo(b.results) : null;
+        const yo = await deSesion(env, req), pide = [env.DB.prepare('SELECT id, t, dur, tipo, segs, capo, bpm, patron, aparato, revisada, usuario FROM versiones WHERE clave = ? AND grupo IS NULL AND oculta = 0 AND dur BETWEEN ? AND ? ORDER BY revisada DESC, id DESC LIMIT 30').bind(k, dur - 8, dur + 8)];
+        if (yo && yo.grupo) pide.push(env.DB.prepare('SELECT v.id, v.t, v.dur, v.segs, v.capo, v.bpm, v.patron, u.nombre FROM versiones v LEFT JOIN usuarios u ON u.id = v.usuario WHERE v.clave = ? AND v.grupo = ? AND v.oculta = 0 AND v.dur BETWEEN ? AND ? ORDER BY v.id DESC LIMIT 30').bind(k, yo.grupo, dur - 8, dur + 8));
+        const [a, b] = await env.DB.batch(pide), g = elegir(cercanas(a.results, dur)), suyo = b ? delGrupo(cercanas(b.results, dur)) : null;
         return di(g || suyo ? { ...(g || { id: null, tipo: null, segs: null, capo: 0, estado: 'nueva', iguales: 0, ritmo: null }), grupo: suyo } : null);
       }
       if (req.method === 'POST') {
