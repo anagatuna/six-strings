@@ -236,17 +236,24 @@ body:has(.hoja) .pestanas { display: none; }
 .google, .google:hover { width: 100%; min-height: 50px; background: #fff; color: #1f1f1f; border: 1px solid #747775; gap: 12px; } .google:hover { background: #f8faff; } .google svg { width: 20px; height: 20px; flex: none; }
 .quien { min-width: 0; display: grid; } .quien small { font-size: 14px; color: var(--suave); overflow: hidden; text-overflow: ellipsis; } .renglon.rojo, .renglon.rojo:hover { color: var(--mal); }
 
-/* Tocar con YouTube: el video se queda arriba y la barra de abajo se adelgaza para la letra. YouTube pide al menos 200 x 200, siempre a la vista y sin nada encima. */
-.video { position: sticky; top: var(--barra); z-index: 3; height: 200px; margin: 0 calc(var(--lado) * -1) 16px; background: #000; } .video[hidden] { display: none; } .video iframe { display: block; width: 100%; height: 100%; border: 0; }
-@media (max-width: 639px), (max-height: 520px) {
-  .hoja:has(.video:not([hidden])) + .atril .golpes-b { display: none; }
-  .hoja:has(.video:not([hidden])) + .atril .ya-ac { flex-direction: row; gap: 10px; padding: 5px 5px 5px 12px; border-radius: 14px; } .hoja:has(.video:not([hidden])) + .atril .ya-ac .diagrama { width: 46px; } .hoja:has(.video:not([hidden])) + .atril :is(.dg2, .luego) { display: none; }
-  .hoja:has(.video:not([hidden])) + .atril .sig-ac > div:last-child { display: grid; grid-template-columns: auto 1fr; column-gap: 8px; align-items: baseline; } .hoja:has(.video:not([hidden])) + .atril .sig-ac progress { grid-column: 1 / -1; width: 100%; } .hoja:has(.video:not([hidden])) + .atril .play { width: 50px; height: 50px; }
+/* Tocar con YouTube: YouTube pide al menos 200 x 200, siempre a la vista y sin nada encima. */
+.video[hidden] { display: none; } .video iframe { display: block; width: 100%; height: 100%; border: 0; }
+/* En el teléfono va en la barra, donde estaba el acorde, y el acorde flota sobre la letra */
+@media (max-width: 999px) and (min-height: 521px), (max-width: 639px) {
+  .video { position: fixed; left: 12px; bottom: calc(10px + env(safe-area-inset-bottom)); z-index: 6; width: 200px; height: 200px; border-radius: 14px; overflow: hidden; background: #000; }
+  .hoja:has(.video:not([hidden])) { padding-bottom: 380px; } body:has(.video:not([hidden])) #aviso { bottom: calc(232px + env(safe-area-inset-bottom)); }
+  .hoja:has(.video:not([hidden])) + .atril { padding: 10px 12px calc(10px + env(safe-area-inset-bottom)); } .hoja:has(.video:not([hidden])) + .atril .golpes-b { display: none; }
+  .hoja:has(.video:not([hidden])) + .atril .dos-ac { margin-left: 212px; max-width: 320px; height: 168px; flex-direction: column; align-items: stretch; justify-content: space-between; gap: 8px; } .hoja:has(.video:not([hidden])) + .atril .tl { margin-left: 212px; max-width: 320px; height: 32px; gap: 6px; font-size: 12px; }
+  .hoja:has(.video:not([hidden])) + .atril .ya-ac { position: absolute; right: 12px; bottom: calc(100% + 12px); min-width: 0; padding: 8px 8px 7px; border-radius: 18px; box-shadow: 0 6px 20px rgba(0, 0, 0, .18); } .hoja:has(.video:not([hidden])) + .atril .ya-ac .diagrama { width: 84px; } .hoja:has(.video:not([hidden])) + .atril .ya-ac b { font-size: 28px; } .hoja:has(.video:not([hidden])) + .atril .edita:not([hidden]) ~ .dos-ac .ya-ac, .hoja:has(.video:not([hidden])) + .atril .ya-ac.pronto { display: none; }
+  .hoja:has(.video:not([hidden])) + .atril .sig-ac { flex: 1; align-items: center; gap: 10px; } .hoja:has(.video:not([hidden])) + .atril .dg2 .diagrama { width: 60px; } .hoja:has(.video:not([hidden])) + .atril .play { width: 100%; height: 50px; border-radius: 25px; display: grid; place-items: center; }
 }
 /* Con lugar a los lados (PC o teléfono acostado) va junto a la letra */
 @media (min-width: 1000px), (min-width: 640px) and (max-height: 520px) {
-  .hoja:has(.video:not([hidden])) { max-width: 1024px; padding-right: 380px; } .video { float: right; width: 356px; margin: 8px -380px 0 0; border-radius: 16px; overflow: hidden; top: calc(var(--barra) + 16px); }
+  .hoja:has(.video:not([hidden])) { max-width: 1024px; padding-right: 380px; } .video { position: sticky; z-index: 3; float: right; width: 356px; height: 200px; margin: 8px -380px 0 0; border-radius: 16px; overflow: hidden; top: calc(var(--barra) + 16px); background: #000; }
   .hoja:has(.video:not([hidden])) + .atril { padding-left: max(16px, calc((100vw - 1024px) / 2)); padding-right: max(16px, calc((100vw - 1024px) / 2)); }
 }
-@media (max-height: 520px) and (min-width: 640px) { .video { margin-top: 0; top: calc(var(--barra) + 6px); } }
+@media (max-height: 520px) and (min-width: 640px) {
+  .video { margin-top: 0; top: calc(var(--barra) + 6px); } .hoja:has(.video:not([hidden])) + .atril .golpes-b, .hoja:has(.video:not([hidden])) + .atril :is(.dg2, .luego) { display: none; }
+  .hoja:has(.video:not([hidden])) + .atril .ya-ac { flex-direction: row; gap: 10px; padding: 5px 5px 5px 12px; border-radius: 14px; } .hoja:has(.video:not([hidden])) + .atril .ya-ac .diagrama { width: 46px; } .hoja:has(.video:not([hidden])) + .atril .play { width: 50px; height: 50px; }
+}
 .pone { margin: 0 0 14px; } .pone .lista { margin: 0 -20px 12px; border-radius: 0; } .pone form { margin-top: 12px; } .pone form input { flex: 1 1 180px; min-width: 0; } .cambia { display: block; margin: 0 0 10px; }
