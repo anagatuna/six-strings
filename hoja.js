@@ -187,11 +187,11 @@
       if (!!esp === si) return; if (si && (!vs.length || capta || abriendo)) return; if (bucle) $('[data-bu]').click(); if (si && editar) alternar();
       if (si) { callaR(); const q = t(); let k = vs.findIndex(a => a.f > q); if (!au.paused) au.pause(); esp = { cambios: {}, mudo: 0, corte: 0 }; irA(k < 0 ? 0 : k); if (!Mic.activo) Mic.encender().then(() => esp && miraMic()); }
       else { const s = esp.s; esp = null; if (Mic.activo) Mic.apagar(); S.soltar(); if (vs.length) ir(s); }
-      $$('[data-modo]').forEach(b => b.setAttribute('aria-pressed', !!b.dataset.modo === si)); $('.hoja').classList.toggle('esperando', si); $('.espera').hidden = !si; pintaModo(); miraMic(); act = linAct = -2;
+      $$('[data-modo]').forEach(b => b.setAttribute('aria-pressed', !!b.dataset.modo === si)); $('.hoja').classList.toggle('esperando', si); if (au.yt) $('.video').hidden = si; /* aquí se escucha la guitarra: el video no hace falta */ $('.espera').hidden = !si; pintaModo(); miraMic(); act = linAct = -2;
     }
     function pintaModo() {
       const o = $('.modo-n'); o.hidden = !esp; if (!esp) return;
-      o.innerHTML = `<p class="nota">Strum the blue chord. The song moves on when it hears you, so take your time. You don’t need Spotify.</p>${capo() ? `<label><input type="checkbox" role="switch" data-sinc ${sinCapo ? 'checked' : ''}>${capo() < 0 ? 'My guitar is in standard tuning' : 'I’m playing without a capo'}</label>` : ''}`;
+      o.innerHTML = `<p class="nota">Strum the blue chord. The song moves on when it hears you, so take your time. No music needed.</p>${capo() ? `<label><input type="checkbox" role="switch" data-sinc ${sinCapo ? 'checked' : ''}>${capo() < 0 ? 'My guitar is in standard tuning' : 'I’m playing without a capo'}</label>` : ''}`;
       const k = $('[data-sinc]', o); if (k) k.onchange = () => { sinCapo = k.checked; esp.g = 0; };
     }
     function miraMic() { if (!esp) return; const bien = Mic.activo && !esp.roto; bMicW.hidden = bien; if (!bien) diceE(esp.roto ? 'The microphone was cut off.' : 'Turn on the microphone so the app can hear you.'); else if (/icrophone/.test(aviE.textContent)) diceE('Play ' + nom(vs[esp.ep].v)); }
@@ -367,7 +367,7 @@
     /* ---------- Tocar con YouTube ---------- */
     const mus = $('[data-musica]'); if (mus) mus.onclick = () => { YT_.elige(!conYT); dispatchEvent(new Event('hashchange')); };
     let otros = null; const pone = $('.pone');
-    function ponVideo(nuevo) { const o = $('.video'); if (au.cerrar) au.cerrar(); else au.pause(); o.hidden = false; au = YT_.reloj(o, c.yt, c.dur, m => { avisar(m); pideVideo(); }, nuevo && (() => YT_.comparte(c, c.yt.id))); au.alTocar = () => { callaR(); if (!capta && !abriendo && !esp) S.soltar(); }; /* play desde el propio video */ const ve = $('[data-ve]'); if (ve) ve.value = 1; pone.innerHTML = '<button class="enlace" data-otro>Wrong video?</button>'; $('[data-otro]').onclick = () => pideVideo(); pintar(); }
+    function ponVideo(nuevo) { const o = $('.video'); if (au.cerrar) au.cerrar(); else au.pause(); o.hidden = !!esp; au = YT_.reloj(o, c.yt, c.dur, m => { avisar(m); pideVideo(); }, nuevo && (() => YT_.comparte(c, c.yt.id))); au.alTocar = () => { callaR(); if (!capta && !abriendo && !esp) S.soltar(); }; /* play desde el propio video */ const ve = $('[data-ve]'); if (ve) ve.value = 1; pone.innerHTML = '<button class="enlace" data-otro>Wrong video?</button>'; $('[data-otro]').onclick = () => pideVideo(); pintar(); }
     async function pideVideo() {
       const q = encodeURIComponent(((c.ar || '').split(',')[0] + ' ' + c.t).trim()); if (c.yt && !(otros || []).some(v => v.t)) otros = await YT_.busca(c, true).catch(() => []); if (!vivo) return; const l = (otros || []).filter(v => v.t && !(c.yt && v.id === c.yt.id));
       pone.innerHTML = `<div class="tarjeta"><h3>Choose the video</h3>${l.length ? `<ul class="lista">${l.map((v, i) => `<li><button class="pista" data-v="${i}"><span><strong>${esc(v.t)}</strong><small>${esc(v.canal)}</small></span><span class="suave">${mmss(v.dur)}</span></button></li>`).join('')}</ul>` : ''}<p>Find the song on <a href="https://www.youtube.com/results?search_query=${q}" target="_blank" rel="noopener">YouTube</a> and paste its link. The audio version fits best.</p><form class="fila"><input name="v" placeholder="YouTube link" aria-label="YouTube link" autocomplete="off" autocapitalize="off" spellcheck="false" required><button class="primario">Use it</button></form></div>`;
