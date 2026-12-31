@@ -6,6 +6,7 @@ preview_urls = false
 
 [vars]
 ORIGENES = "https://six-strings.altc3456.workers.dev,https://anagatuna.github.io"
+GOOGLE_ID = "959922898567-rpls0n2rg0tcn200gc0u0tqqditqhpsj.apps.googleusercontent.com"
 
 [[d1_databases]]
 binding = "DB"

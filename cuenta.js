@@ -5,7 +5,7 @@
   const { P, $, esc, Biblio, datos } = App, avisar = window.avisar, K = 'seis-cuerdas-cuenta', KD = 'seis-cuerdas-dueno';
   const lee = k => { try { return JSON.parse(localStorage.getItem(k)) || {}; } catch (e) { return {}; } }, pon = (k, x) => { try { localStorage.setItem(k, JSON.stringify(x)); } catch (e) { } };
   const pru = location.hostname === '127.0.0.1' ? lee('seis-cuerdas-prueba') : {}; if (pru.url) Grupo.url = pru.url; // servidor y Google de mentira, solo en esta PC
-  const ID = pru.id || ''; // Client ID de Google (no es secreto). Vacío: sin cuentas.
+  const ID = pru.id || '959922898567-rpls0n2rg0tcn200gc0u0tqqditqhpsj.apps.googleusercontent.com'; // Client ID de Google (no es secreto). Vacío: sin cuentas.
   let yo = lee(K), pend = null, fallo = '', ahora = sessionStorage.getItem('seis-cuerdas-luego') === '1';
   const KS = 'seis-cuerdas-sinc' + (yo.caja || ''); let s = { rev: 0, drev: 0, base: null, h: {}, s: {}, ...lee(KS) }; const anota = () => pon(KS, s);
   const pide = async (ruta, op = {}) => { const r = await fetch(Grupo.url + ruta, { ...op, headers: { ...(op.body ? { 'Content-Type': 'application/json' } : {}), ...(yo.token ? { Authorization: 'Bearer ' + yo.token } : {}), ...op.headers }, signal: AbortSignal.timeout(20000) }); if (!r.ok) throw Object.assign(new Error('HTTP ' + r.status), { estado: r.status }); return r.json(); };
