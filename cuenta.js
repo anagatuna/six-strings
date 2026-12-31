@@ -6,11 +6,11 @@
   const lee = k => { try { return JSON.parse(localStorage.getItem(k)) || {}; } catch (e) { return {}; } }, pon = (k, x) => { try { localStorage.setItem(k, JSON.stringify(x)); } catch (e) { } };
   const pru = location.hostname === '127.0.0.1' ? lee('seis-cuerdas-prueba') : {}; if (pru.url) Grupo.url = pru.url; // servidor y Google de mentira, solo en esta PC
   const ID = pru.id || '959922898567-rpls0n2rg0tcn200gc0u0tqqditqhpsj.apps.googleusercontent.com'; // Client ID de Google (no es secreto). Vacío: sin cuentas.
-  let yo = lee(K), pend = null, fallo = '', ahora = sessionStorage.getItem('seis-cuerdas-luego') === '1';
+  let yo = lee(K), pend = null, fallo = '';
   const KS = 'seis-cuerdas-sinc' + (yo.caja || ''); let s = { rev: 0, drev: 0, base: null, h: {}, s: {}, ...lee(KS) }; const anota = () => pon(KS, s);
   const pide = async (ruta, op = {}) => { const r = await fetch(Grupo.url + ruta, { ...op, headers: { ...(op.body ? { 'Content-Type': 'application/json' } : {}), ...(yo.token ? { Authorization: 'Bearer ' + yo.token } : {}), ...op.headers }, signal: AbortSignal.timeout(20000) }); if (!r.ok) throw Object.assign(new Error('HTTP ' + r.status), { estado: r.status }); return r.json(); };
   const C = window.Cuenta = { hay: () => !!(ID && Grupo.url && Spotify.posible() && location.hostname !== 'anagatuna.github.io'), dentro: () => !!yo.token, cabeza: () => yo.token ? { Authorization: 'Bearer ' + yo.token } : {} };
-  const tiene = () => datos.nivel != null, luego = () => !yo.id && tiene(); // quien ya usaba la app puede dejarlo para después
+  const tiene = () => datos.nivel != null;
 
   /* ---------- Entrar ---------- */
   const azar = () => [...crypto.getRandomValues(new Uint8Array(24))].map(b => b.toString(16).padStart(2, '0')).join('');
@@ -43,13 +43,13 @@
   const G = '<svg viewBox="0 0 48 48" aria-hidden="true"><path fill="#EA4335" d="M24 9.500c3.540 0 6.710 1.220 9.210 3.600l6.850-6.850C35.900 2.380 30.470 0 24 0 14.620 0 6.510 5.380 2.560 13.220l7.980 6.190C12.430 13.720 17.740 9.500 24 9.500z"/><path fill="#4285F4" d="M46.980 24.550c0-1.570-.150-3.090-.380-4.550H24v9.020h12.940c-.580 2.960-2.260 5.480-4.780 7.180l7.730 6c4.510-4.180 7.090-10.360 7.090-17.650z"/><path fill="#FBBC05" d="M10.530 28.590c-.480-1.450-.760-2.990-.760-4.590s.270-3.140.760-4.590l-7.980-6.190C.920 16.460 0 20.120 0 24c0 3.880.920 7.540 2.560 10.780l7.970-6.190z"/><path fill="#34A853" d="M24 48c6.480 0 11.930-2.130 15.890-5.810l-7.730-6c-2.150 1.450-4.920 2.300-8.160 2.300-6.260 0-11.570-4.220-13.470-9.910l-7.980 6.190C6.510 42.620 14.620 48 24 48z"/></svg>';
   /* La puerta: sin cuenta no se pasa. Devuelve true si se queda en ella. */
   App.puerta = () => {
-    const cierra = C.hay() && !yo.token && !(luego() && ahora); document.body.classList.toggle('puerta', cierra); if (!cierra) return false;
+    const cierra = C.hay() && !yo.token; document.body.classList.toggle('puerta', cierra); if (!cierra) return false;
     if (pend && pend.pide) {
       App.vista.innerHTML = `<div class="entrada"><div class="tarjeta"><h1>Enter your invite</h1><p>Ask the friend who shared Six Strings for the group code.</p><form><input name="g" placeholder="Group code" aria-label="Group code" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" maxlength="100" required><button class="primario">Create account</button></form>${fallo ? `<p class="fallo" role="alert">${esc(fallo)}</p>` : ''}</div></div>`;
       $('form').onsubmit = async e => { e.preventDefault(); const b = $('button'); b.disabled = true; await canjea(e.target.elements.g.value.trim()); dispatchEvent(new Event('hashchange')); }; return true;
     }
-    App.vista.innerHTML = `<div class="entrada"><div class="tarjeta"><img src="icono-192.png" alt="" width="72" height="72"><h1>${yo.id ? 'Welcome back' : 'Six Strings'}</h1><p>${yo.id ? 'Sign in to keep playing.' : tiene() ? 'Create your account to keep your songs and progress on all your devices. <strong>What’s on this one is kept.</strong>' : 'Learn guitar with the songs you love.'}</p><button class="google" data-google>${G}<span>Continue with Google</span></button>${fallo ? `<p class="fallo" role="alert">${esc(fallo)}</p>` : ''}${luego() ? '<button class="enlace" data-luego>Not now</button>' : ''}<p class="pienota">We save your name, email, songs and progress, only to run your account.</p></div></div>`;
-    $('[data-google]').onclick = google; const l = $('[data-luego]'); if (l) l.onclick = () => { ahora = true; sessionStorage.setItem('seis-cuerdas-luego', '1'); dispatchEvent(new Event('hashchange')); }; return true;
+    App.vista.innerHTML = `<div class="entrada"><div class="tarjeta"><img src="icono-192.png" alt="" width="72" height="72"><h1>${yo.id ? 'Welcome back' : 'Six Strings'}</h1><p>${yo.id ? 'Sign in to keep playing.' : tiene() ? 'Create your account to keep your songs and progress on all your devices. <strong>What’s on this one is kept.</strong>' : 'Learn guitar with the songs you love.'}</p><button class="google" data-google>${G}<span>Continue with Google</span></button>${fallo ? `<p class="fallo" role="alert">${esc(fallo)}</p>` : ''}<p class="pienota">We save your name, email, songs and progress, only to run your account.</p></div></div>`;
+    $('[data-google]').onclick = google; return true;
   };
 
   /* ---------- Copia ---------- */
@@ -108,8 +108,7 @@
   /* ---------- Ajustes ---------- */
   const antes = P.ajustes;
   P.ajustes = function () {
-    antes(); if (!C.hay()) return; const o = document.createElement('section'); o.className = 'cuenta'; $('h1').after(o);
-    if (!yo.token) { o.innerHTML = `<h2>Account</h2><div class="tarjeta"><p>Keep your songs and progress on all your devices.</p><button class="google" data-google>${G}<span>Continue with Google</span></button></div>`; $('[data-google]', o).onclick = google; return; }
+    antes(); if (!yo.token) return; const o = document.createElement('section'); o.className = 'cuenta'; $('h1').after(o);
     o.innerHTML = `<h2>Account</h2><ul class="lista"><li><span class="renglon"><span class="quien"><strong>${esc(yo.nombre || 'Your account')}</strong><small>${esc(yo.correo)}</small></span><span class="suave" data-copia aria-live="polite">${esc(estado || 'Saved')}</span></span></li><li><button class="renglon azul" data-fuera>Sign out</button></li><li><button class="renglon azul rojo" data-quita>Delete account</button></li></ul><p class="pienota">Your songs and progress are saved to your account. Songs you read on a computer are shared with your friends: only chords, timing and strumming. Audio files stay on this device.</p>`;
     $('[data-fuera]', o).onclick = async e => { const b = e.currentTarget; b.disabled = true; const bien = await sincroniza(); if (!bien) { b.disabled = false; return avisar('Connect to the internet first, so nothing is lost.'); } try { await pide('/sesion', { method: 'DELETE' }); } catch (x) { } delete yo.token; pon(K, yo); fallo = ''; location.hash = '#hoy'; dispatchEvent(new Event('hashchange')); };
     $('[data-quita]', o).onclick = async e => { const b = e.currentTarget; if (!b.dataset.seguro) { b.dataset.seguro = 1; b.textContent = 'Delete your account for good?'; return; } b.disabled = true; try { await pide('/cuenta', { method: 'DELETE' }); } catch (x) { b.disabled = false; return avisar('Couldn’t connect. Try again.'); }
