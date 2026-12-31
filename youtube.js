@@ -25,7 +25,7 @@
     const oculta = () => { if (document.hidden && !o.paused) o.pause(); }; document.addEventListener('visibilitychange', oculta);
     api().then(YT => { if (!vivo) return; j = new YT.Player(f, { events: {
       onReady() { if (!vivo) return; listo = true; if (rit !== 1) j.setPlaybackRate(rit); if (quiere) o.play(); },
-      onStateChange(e) { st = e.data; en = performance.now(); if (st === 1) { quiere = true; if (pend) salta(); if (sono) sono(); sono = null; } else if (st !== 3) quiere = false; }, onPlaybackRateChange(e) { rit = e.data; }, onError(e) { if (vivo) falla(e.data === 100 || e.data === 2 ? 'That video isn’t available.' : 'That video can’t play here.'); }
+      onStateChange(e) { st = e.data; en = performance.now(); if (st === 1) { if (!quiere && o.alTocar) o.alTocar(); quiere = true; if (pend) salta(); if (sono) sono(); sono = null; } else if (st !== 3) quiere = false; }, onPlaybackRateChange(e) { rit = e.data; }, onError(e) { if (vivo) falla(e.data === 100 || e.data === 2 ? 'That video isn’t available.' : 'That video can’t play here.'); }
     } }); }).catch(e => vivo && falla(e.message)); return o;
   };
 })();
