@@ -4,15 +4,15 @@ const DIA = 86400, TOPE = 30, NO = /\b(live|en vivo|cover|karaoke|remix|sped|slo
 const seg = s => { const m = /^PT(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?$/.exec(s || ''); return m ? (+m[1] || 0) * 3600 + (+m[2] || 0) * 60 + (+m[3] || 0) : 0; };
 const plano = s => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
 const sinRef = s => String(s || '').replace(/&amp;/g, '&').replace(/&#39;/g, "'").replace(/&quot;/g, '"').slice(0, 120);
-/* Mejor el audio oficial y de la misma duración: así los acordes caen a tiempo. */
+/* Primero el canal «Artista - Topic»: es el audio original que sube la disquera. Luego, el de duración más parecida. */
 export function ordena(l, { t, a, dur }) {
   const ti = plano(t.replace(/\s*[([].*$/, '').replace(/\s+-\s.*$/, '')), ar = plano(a.split(',')[0]);
   return l.filter(v => v.dur && plano(v.t).includes(ti) && plano(v.t + ' ' + v.canal).includes(ar) && Math.abs(v.dur - dur) <= 12)
-    .map(v => ({ v, p: Math.abs(v.dur - dur) - (/ - Topic$/.test(v.canal) ? 5 : 0) - (/official audio|\baudio\b/i.test(v.t) ? 3 : 0) + (NO.test(v.t) && !NO.test(t) ? 25 : 0) })).sort((x, y) => x.p - y.p).filter(x => x.p < 15).map(x => x.v);
+    .map(v => ({ v, p: Math.abs(v.dur - dur) - (/ - Topic$/i.test(v.canal) ? 20 : 0) - (/official audio|\baudio\b/i.test(v.t) ? 3 : 0) + (NO.test(v.t) && !NO.test(t) ? 25 : 0) })).sort((x, y) => x.p - y.p).filter(x => x.p < 15).map(x => x.v);
 }
 async function busca(env, c) {
   const b = env.YOUTUBE_API || 'https://www.googleapis.com/youtube/v3', pide = async (r, q) => { const x = await fetch(b + r + '?' + new URLSearchParams({ ...q, key: env.YOUTUBE })); if (!x.ok) { console.error('YouTube', x.status); return null; } return x.json(); };
-  const s = await pide('/search', { part: 'snippet', q: `${c.a.split(',')[0]} ${c.t}`, type: 'video', videoEmbeddable: 'true', maxResults: '15' }); if (!s) return null; const ids = (s.items || []).map(i => i.id && i.id.videoId).filter(Boolean); if (!ids.length) return [];
+  const s = await pide('/search', { part: 'snippet', q: `${c.a.split(',')[0]} - Topic ${c.t}`, type: 'video', videoEmbeddable: 'true', maxResults: '25' }); if (!s) return null; const ids = (s.items || []).map(i => i.id && i.id.videoId).filter(Boolean); if (!ids.length) return [];
   const d = await pide('/videos', { part: 'snippet,contentDetails,status', id: ids.join() }); if (!d) return null;
   return ordena((d.items || []).filter(i => i.status && i.status.embeddable).map(i => ({ id: i.id, t: sinRef(i.snippet.title), canal: sinRef(i.snippet.channelTitle), dur: seg(i.contentDetails.duration) })), c).slice(0, 5);
 }
