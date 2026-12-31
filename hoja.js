@@ -155,9 +155,9 @@
         if (!l.x) return `<div class="lin inst" data-l="${i}">${as.map(a => `<span class="pal">${et(a)}</span>`).join('')}</div>`;
         const ws = [...l.x.matchAll(/\S+\s*/g)]; let h = '', u = [...as].sort((a, b) => c.lineas[i].ac[a.j].p - c.lineas[i].ac[b.j].p);
         ws.forEach((w, n) => { const fin = n + 1 < ws.length ? ws[n + 1].index : l.x.length, mios = u.filter(a => { const p = l.ac[a.j].p; return p >= (n ? w.index : -1) && p < fin; }); h += `<span class="pal" ${editar ? `data-p="${w.index}" role="button" tabindex="0"` : ''}>${mios.map(et).join('')}${mios.length ? '' : '<b></b>'}<i>${esc(w[0])}</i></span>`; });
-        const cola = u.filter(a => l.ac[a.j].p >= l.x.length); if (cola.length) h += `<span class="pal">${cola.map(et).join('')}<i> </i></span>`; return `<div class="lin" data-l="${i}">${h}</div>`;
+        const cola = u.filter(a => l.ac[a.j].p >= l.x.length); if (cola.length) h += `<span class="pal cola">${cola.map(et).join('')}<i> </i></span>`; return `<div class="lin" data-l="${i}">${h}</div>`;
       }).join('') || '<p>There are no lyrics for this song.</p>';
-      texto.classList.toggle('editando', editar); $('.hoja').classList.toggle('sin', !ts.length); pintaEstado(); pintaGrupo(); if (esp) pintaModo();
+      texto.classList.toggle('editando', editar); sueltas(); $('.hoja').classList.toggle('sin', !ts.length); pintaEstado(); pintaGrupo(); if (esp) pintaModo();
     }
     function marcar() {
       const q = t(); let i = -1; while (i + 1 < vs.length && vs[i + 1].s <= q) i++; let l = -1; while (l + 1 < c.lineas.length && c.lineas[l + 1].s <= q + 0.05) l++; if (esp) { i = esp.ep; l = vs[i].l; } else if (pide != null) { if (i >= pide || !vs[pide]) pide = null; else { i = pide; l = Math.max(l, vs[i].l); } }
@@ -210,6 +210,9 @@
     }
     /* Al principio exige que sea claramente ese acorde; si se deja sonar, perdona una cuerda apagada o la séptima. */
     const suenaBien = (cr, n, largo) => { if (M.coincide(cr, n).ok) return true; if (!largo) return false; const p = M.parse(n), b = M.mejor(cr).s; return [p.t, /^(m|m7|dim)$/.test(p.t) ? 'm' : ''].some(x => { const s = M.punt(cr, p.r, x); return s > 0.74 && s >= b - 0.03; }); };
+    /* El último acorde, si cae solo al renglón de abajo, no necesita el hueco de una palabra. */
+    function sueltas() { const l = $$('.cola', texto); l.forEach(x => x.classList.remove('sola')); l.map(x => x.previousElementSibling && x.getBoundingClientRect().bottom > x.previousElementSibling.getBoundingClientRect().bottom + 2).forEach((s, i) => l[i].classList.toggle('sola', !!s)); }
+    let anchoT = 0; const mideT = new ResizeObserver(() => { if (texto.clientWidth !== anchoT) { anchoT = texto.clientWidth; sueltas(); } }); mideT.observe(texto);
     const offE = Mic.escuchar(e => {
       if (!esp || !panel.hidden || e.ahora < esp.mudo) return; if (e.golpe && !esp.g) { esp.g = e.ahora; esp.si = 0; }
       /* Si el acorde anterior sigue sonando, el golpe nuevo casi no se nota: ahí basta con que ya suene el que toca. */
@@ -375,7 +378,7 @@
     }
     if (conYT) (async () => { if (c.yt) return ponVideo(); pone.innerHTML = '<p class="suave">Finding the video…</p>'; otros = await YT_.busca(c).catch(() => []); if (!vivo || capta) return; if (otros.length) { c.yt = { id: otros[0].id, d: 0 }; salvar(); ponVideo(); } else pideVideo(); })();
     const espera = setInterval(() => { if (!document.hidden && !capta && (!ts.length || c.fuente === 'oido') && !editar) miraGrupo(); }, 12000); App.tocando(() => !au.paused || (!!esp && Mic.activo));
-    return () => { vivo = false; clearInterval(espera); offE(); document.removeEventListener('mic', miraMic); if (esp) { esp = null; if (Mic.activo) Mic.apagar(); } callaR(); capta && capta(false); bloquea(false); if (au.cerrar) au.cerrar(); else au.pause(); url && URL.revokeObjectURL(url); };
+    return () => { vivo = false; clearInterval(espera); mideT.disconnect(); offE(); document.removeEventListener('mic', miraMic); if (esp) { esp = null; if (Mic.activo) Mic.apagar(); } callaR(); capta && capta(false); bloquea(false); if (au.cerrar) au.cerrar(); else au.pause(); url && URL.revokeObjectURL(url); };
   };
 
   /* ---------- Ajustes: Spotify ---------- */
