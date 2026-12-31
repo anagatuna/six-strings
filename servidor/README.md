@@ -37,3 +37,10 @@ Se entra con Google (sin clave secreta: la app recibe un `id_token` y el servido
 3. Quitar el acceso a alguien: `UPDATE usuarios SET activo = 0 WHERE id = …`.
 
 Pruebas: `node google-falso.mjs`, luego `npx wrangler dev --port 8787 --var GOOGLE_ID:prueba --var GOOGLE_CERTS:http://127.0.0.1:8799/c` y `node prueba-cuentas.mjs`. En la app, en 127.0.0.1, `localStorage['seis-cuerdas-prueba'] = '{"id":"prueba","url":"http://127.0.0.1:8787","google":"http://127.0.0.1:8799/auth"}'`.
+
+## Videos de YouTube
+
+1. `videos.sql` se corre una sola vez, antes de publicar el servidor.
+2. Buscar solo es opcional: sin clave, cada quien pega el link y queda para todos. Con clave de la YouTube Data API v3: `npx wrangler secret put YOUTUBE` (nunca va en el código).
+
+Prueba: con `google-falso.mjs` y el servidor local con `--var YOUTUBE:x --var YOUTUBE_API:http://127.0.0.1:8799/yt`, `node prueba-videos.mjs`.

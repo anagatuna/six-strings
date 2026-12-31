@@ -235,3 +235,8 @@ body:has(.hoja) .pestanas { display: none; }
 .entrada form { display: grid; gap: 12px; } .entrada input { text-align: center; } .entrada .enlace { margin-top: 10px; } .entrada .fallo { margin: 14px 0 0; color: var(--mal); font-size: 15px; }
 .google, .google:hover { width: 100%; min-height: 50px; background: #fff; color: #1f1f1f; border: 1px solid #747775; gap: 12px; } .google:hover { background: #f8faff; } .google svg { width: 20px; height: 20px; flex: none; }
 .quien { min-width: 0; display: grid; } .quien small { font-size: 14px; color: var(--suave); overflow: hidden; text-overflow: ellipsis; } .renglon.rojo, .renglon.rojo:hover { color: var(--mal); }
+
+/* Tocar con YouTube: el video queda a la vista arriba y la letra pasa por debajo */
+.video { position: sticky; top: var(--barra); z-index: 3; margin: 0 calc(var(--lado) * -1) 8px; padding: 8px 0; background: var(--niebla); } .video[hidden] { display: none; }
+.video iframe { display: block; width: 100%; max-width: clamp(356px, 50vh, 480px); aspect-ratio: 16 / 9; min-height: 200px; margin: 0 auto; border: 0; background: #000; } @media (min-width: 440px) { .video iframe { border-radius: 16px; } }
+.pone { margin: 0 0 14px; } .pone .lista { margin: 0 -20px 12px; border-radius: 0; } .pone form { margin-top: 12px; } .pone form input { flex: 1 1 180px; min-width: 0; } .cambia { display: block; margin: 0 0 10px; }

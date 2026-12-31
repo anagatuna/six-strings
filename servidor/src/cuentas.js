@@ -41,7 +41,7 @@ export async function cuentas(req, env, u, di, dentro) {
   if (!['/sesion', '/cuenta', '/datos'].includes(r)) return; const y = await deSesion(env, req); if (!y) return di({ error: 'Sign in again' }, 401); const q = (s, ...x) => env.DB.prepare(s).bind(...x);
   if (r === '/sesion' && m === 'DELETE') { await q('DELETE FROM sesiones WHERE huella = ?', y.huella).run(); return di({ ok: true }); }
   /* Se borra todo lo de la persona. Los acordes que compartió se quedan, sin su nombre. */
-  if (r === '/cuenta' && m === 'DELETE') { await env.DB.batch([q('DELETE FROM guardadas WHERE usuario = ?', y.id), q('DELETE FROM sesiones WHERE usuario = ?', y.id), q('UPDATE versiones SET usuario = NULL WHERE usuario = ?', y.id), q('DELETE FROM usuarios WHERE id = ?', y.id)]); return di({ ok: true }); }
+  if (r === '/cuenta' && m === 'DELETE') { await env.DB.batch([q('DELETE FROM guardadas WHERE usuario = ?', y.id), q('DELETE FROM sesiones WHERE usuario = ?', y.id), q('UPDATE versiones SET usuario = NULL WHERE usuario = ?', y.id), q('UPDATE videos SET usuario = NULL WHERE usuario = ?', y.id), q('DELETE FROM usuarios WHERE id = ?', y.id)]); return di({ ok: true }); }
   if (r === '/datos' && m === 'GET') {
     const d = Math.max(0, Math.floor(+u.searchParams.get('desde')) || 0), [a, b] = await env.DB.batch([q('SELECT drev, datos FROM usuarios WHERE id = ?', y.id), q('SELECT id, m, j, rev FROM guardadas WHERE usuario = ? AND rev > ? ORDER BY rev LIMIT ?', y.id, d, HOJA + 1)]), l = b.results.slice(0, HOJA);
     return di({ drev: a.results[0].drev, datos: a.results[0].datos, canciones: l.map(({ id, m, j }) => ({ id, m, j })), rev: l.length ? l[l.length - 1].rev : d, mas: b.results.length > HOJA });

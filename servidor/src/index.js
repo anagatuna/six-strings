@@ -1,5 +1,6 @@
 /* Canciones compartidas entre amigos. Leer es libre; guardar pide el código del grupo (secreto GRUPO). */
 import { cuentas, deSesion } from './cuentas.js';
+import { videos } from './videos.js';
 const MAX = 65536, GUARDA = 12;
 export const llano = s => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/(\S)\s*[([].*$/, '$1').replace(/(\S)\s+-\s.*$/, '$1').replace(/&/g, ' and ').replace(/[^\p{L}\p{N} ]/gu, '').replace(/\s+/g, ' ').trim();
 export const clave = (t, a) => { const x = llano(t), y = llano(String(a || '').split(/,|&|\sfeat\.?\s|\sft\.?\s/i)[0]); return x && y ? x + '|' + y : null; };
@@ -53,7 +54,7 @@ export default {
       if (req.method === 'OPTIONS') return di(null, 204);
       const dentro = async () => { const g = req.headers.get('X-Grupo') || ''; return !!env.GRUPO && g.length <= 100 && await mismo(g, env.GRUPO); };
       if (u.pathname === '/grupo' && req.method === 'GET') return await dentro() ? di({ ok: true }) : di({ error: 'Wrong group code' }, 403);
-      const cu = await cuentas(req, env, u, di, dentro); if (cu) return cu;
+      const cu = await cuentas(req, env, u, di, dentro); if (cu) return cu; const vi = await videos(req, env, u, di, clave); if (vi) return vi;
       if (u.pathname === '/canciones' && req.method === 'GET') {
         const { results } = await env.DB.prepare('SELECT MAX(id) id, t, a, dur, SUM(revisada) > 0 revisada FROM versiones WHERE oculta = 0 AND segs IS NOT NULL GROUP BY clave ORDER BY 1 DESC LIMIT 200').all();
         return di(results.map(({ t, a, dur, revisada }) => ({ t, a, dur, revisada: !!revisada })));
